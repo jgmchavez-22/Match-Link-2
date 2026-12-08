@@ -22,7 +22,7 @@
                 <i class="fa-solid fa-wand-magic-sparkles logo-icon"></i>
                 <span class="logo-text">Match<span>Link</span> <span class="version-pill">2</span></span>
             </div>
-            <p class="tagline">All-in-one formatter: standardized company names, auto Company IDs, employee size, turnover &amp; industry, online lookup for blanks, plus the classic Cleaned Name / Left 25 / 15 / 10 helpers</p>
+            <p class="tagline">All-in-one formatter: standardized company names, auto Company IDs, employee size, turnover &amp; industry, online lookup for blanks, the classic Cleaned Name / Left 25 / 15 / 10 helpers, and the EOC Break end-of-campaign report</p>
         </header>
 
         <main class="main-content">
@@ -35,9 +35,13 @@
                     <button class="toggle-btn" id="mode-classic" type="button">
                         <i class="fa-solid fa-scissors"></i> Classic Templater
                     </button>
+                    <button class="toggle-btn" id="mode-eoc" type="button">
+                        <i class="fa-solid fa-flag-checkered"></i> EOC Break
+                    </button>
                 </div>
                 <p class="section-desc" id="mode-desc">Upload a lot (CSV/Excel) or paste company names. MatchLink 2 standardizes names, assigns Company IDs, bands employee size and turnover to the locked brackets, standardizes industry, can look up blanks online, cleans contacts, and flags anything unclear for human review.</p>
 
+                <div id="ml-panel">
                 <!-- Input -->
                 <div class="input-toggle-bar small">
                     <button class="toggle-btn active" id="toggle-file" type="button">
@@ -202,6 +206,93 @@
                         <i class="fa-solid fa-bolt"></i>
                     </button>
                 </div>
+                </div>
+
+                <!-- EOC Break (End of Campaign report) -->
+                <div id="eoc-panel" class="hidden">
+                    <div class="input-toggle-bar small">
+                        <button class="toggle-btn active" id="eoc-src-file" type="button">
+                            <i class="fa-solid fa-file-arrow-up"></i> File Upload
+                        </button>
+                        <button class="toggle-btn" id="eoc-src-sheet" type="button">
+                            <i class="fa-brands fa-google-drive"></i> Google Sheet Link
+                        </button>
+                    </div>
+                    <div class="upload-zone" id="eoc-zone">
+                        <input type="file" id="eoc-file" accept=".xlsx, .xls, .xlsm, .csv" hidden>
+                        <div class="zone-content">
+                            <div class="icon-wrapper"><i class="fa-solid fa-file-excel icon-main"></i></div>
+                            <h3>Upload the campaign list</h3>
+                            <p class="upload-hint">Drag &amp; drop or <span>browse</span></p>
+                            <p class="file-info" id="eoc-file-info">XLSX, XLS or CSV. A tab named "List" is picked first.</p>
+                        </div>
+                    </div>
+                    <div class="hidden" id="eoc-sheet-box">
+                        <div class="form-group">
+                            <label for="eoc-sheet-url">Google Sheets link <span class="muted">(shared as "Anyone with the link can view")</span></label>
+                            <input type="text" id="eoc-sheet-url" class="text-input" placeholder="https://docs.google.com/spreadsheets/d/...">
+                        </div>
+                        <button type="button" class="btn btn-secondary" id="eoc-sheet-load"><i class="fa-solid fa-cloud-arrow-down"></i> <span>Load sheet</span></button>
+                    </div>
+                    <label class="checkbox-label" style="margin-top: 1rem;"><input type="checkbox" id="eoc-dirty" checked><span>Dirty data mode <span class="muted">(find the header row, fuzzy-match columns, remove duplicates, tidy phones / emails / names)</span></span></label>
+                    <p class="slider-desc" id="eoc-status"></p>
+
+                    <div class="hidden" id="eoc-config">
+                        <div class="config-box">
+                            <div class="params-header">
+                                <i class="fa-solid fa-list-check text-indigo"></i>
+                                <h3>Campaign <span class="muted" id="eoc-rows-info"></span></h3>
+                            </div>
+                            <div class="grid-2">
+                                <div class="form-group">
+                                    <label for="eoc-campaign">Campaign name <span class="muted">(used in the file name)</span></label>
+                                    <input type="text" id="eoc-campaign" class="text-input" placeholder="e.g. Q4 APAC Cybersecurity">
+                                </div>
+                                <div class="form-group">
+                                    <label for="eoc-sheet">Worksheet</label>
+                                    <div class="select-wrapper"><select id="eoc-sheet"></select></div>
+                                </div>
+                            </div>
+                            <p class="slider-desc" id="eoc-cleaning"></p>
+                            <details id="eoc-mapping-box" style="margin-top: 0.5rem;">
+                                <summary class="muted">Column mapping <span id="eoc-unmapped"></span></summary>
+                                <div class="grid-2" id="eoc-mapping" style="margin-top: 0.75rem;"></div>
+                            </details>
+                        </div>
+
+                        <div class="metrics-grid" id="eoc-metrics"></div>
+
+                        <div class="config-box">
+                            <div class="params-header">
+                                <i class="fa-solid fa-tags text-indigo"></i>
+                                <h3>Result codes <span class="muted">(change a category to reclassify)</span></h3>
+                            </div>
+                            <div class="table-scroll"><table class="preview-table eoc-codes" id="eoc-codes"></table></div>
+                            <button type="button" class="btn btn-secondary" id="eoc-reset" style="margin-top: 0.75rem;"><i class="fa-solid fa-rotate-left"></i> <span>Reset to defaults</span></button>
+                        </div>
+
+                        <div class="config-box">
+                            <div class="params-header">
+                                <i class="fa-solid fa-file-export text-indigo"></i>
+                                <h3>Report sheets</h3>
+                            </div>
+                            <p class="slider-desc">Always included: SUMMARY, DO NOT CALL, UNREACHABLE, INVALID (a tab is skipped when it has no records).</p>
+                            <div class="grid-2">
+                                <label class="checkbox-label"><input type="checkbox" id="eoc-x-cleansed"><span>CLEANSED <span class="muted">(active records + summary section)</span></span></label>
+                                <label class="checkbox-label"><input type="checkbox" id="eoc-x-all"><span>ALL RECORDS <span class="muted">(with EOC Category column)</span></span></label>
+                                <label class="checkbox-label" id="eoc-x-source-label"><input type="checkbox" id="eoc-x-source"><span>CLEANED SOURCE <span class="muted">(dirty mode output)</span></span></label>
+                            </div>
+                        </div>
+
+                        <div class="action-footer">
+                            <button id="eoc-generate" class="btn btn-primary">
+                                <span>Generate EOC Report</span>
+                                <i class="fa-solid fa-file-excel"></i>
+                            </button>
+                        </div>
+                        <p class="slider-desc text-center" id="eoc-done"></p>
+                    </div>
+                </div>
             </section>
 
             <section id="step-loading" class="glass-card hidden text-center">
@@ -244,5 +335,6 @@
     </div>
 
     <script src="static/app.js"></script>
+    <script src="static/eoc.js"></script>
 </body>
 </html>

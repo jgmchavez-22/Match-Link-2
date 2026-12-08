@@ -1,8 +1,8 @@
 # MatchLink 2 // All-in-One Formatter
 
-> One upload: standardized company names, auto-assigned Company IDs, employee size, turnover and industry standardized (with optional online lookup for blanks), cleaned contacts, review flags, and the original Match-Link `Cleaned Name` / `LEFT 25 / 15 / 10` helper columns.
+> One upload: standardized company names, auto-assigned Company IDs, employee size, turnover and industry standardized (with optional online lookup for blanks), cleaned contacts, review flags, and the original Match-Link `Cleaned Name` / `LEFT 25 / 15 / 10` helper columns. Plus **EOC Break**, the End of Campaign report.
 
-MatchLink 2 builds on [Match-Link](https://github.com/jgmchavez-22/Match-Link) and keeps every original feature. It adds the formatting steps from the G9 data-cleaning workflow proposal (Part A: UPDATING), so one lot comes out paste-ready for the masterlist and for the Part B database.
+MatchLink 2 builds on [Match-Link](https://github.com/jgmchavez-22/Match-Link) and keeps every original feature. It also includes [EOC-Break-FRVNT](https://github.com/jgmchavez-22/EOC-Break-FRVNT) as the **EOC Break** mode. It adds the formatting steps from the G9 data-cleaning workflow proposal (Part A: UPDATING), so one lot comes out paste-ready for the masterlist and for the Part B database.
 
 ---
 
@@ -129,6 +129,35 @@ Upload the previous run's workbook (or its `Company Registry` sheet as CSV) in t
 
 ---
 
+## EOC Break (End of Campaign report)
+
+EOC Break is a port of [EOC-Break-FRVNT](https://github.com/jgmchavez-22/EOC-Break-FRVNT) to Python. It keeps the same rules and the same workbook, so there is no separate HTML page or proxy server to run.
+
+1. **Load the finished campaign list.** Upload an XLSX, XLS or CSV, or paste a Google Sheets link. The sheet must be shared as "Anyone with the link can view", because MatchLink 2 downloads it on the server and no CORS proxy is needed. A tab named `List` is picked first. The campaign name comes from the file name, with a leading `List ` removed, and can be edited.
+2. **Map the columns.** Fourteen report columns are matched by exact name, then by alias, then (in dirty mode) by fuzzy match: `CONTACT ID`, `Result Code`, `Country`, `Region`, `Phone`, `Phone 2`, `LinkedIn URL`, `Company Name`, `First Name`, `Last Name`, `Full Name`, `Email`, `Addl Email`, `Job Title`. Only `Result Code` is required, and any mapping can be changed.
+3. **Dirty data mode** (on by default):
+   - Skips banner rows above the header and drops empty rows.
+   - Removes duplicates, first by `CONTACT ID`, then by email.
+   - Collapses extra spaces in result codes, strips phone extensions, lowercases emails, and fixes ALL-CAPS or all-lowercase names.
+   - Shows a cleaning report of everything it changed.
+4. **Classify the result codes.** You can change the category of any code.
+
+   | Category | Default codes |
+   |---|---|
+   | Do Not Call | `Do Not Call` |
+   | Invalid | `No Such Person`, `Refused (block by gatekeeper)`, `Resigned, no replacement`, `Wrong Number` |
+   | Unreachable | `Unreachable`, `Call Back 3` to `Call Back 22` |
+   | Cleansed (active) | everything else, including blank codes |
+
+5. **Download** `End of Campaign Report - <campaign>.xlsx`:
+   - **SUMMARY**: yellow pivot sections per category, each with Result Code, Count and Grand Total.
+   - **DO NOT CALL** (red), **UNREACHABLE** (purple), **INVALID** (amber). Each has a title row, headers, filters and frozen panes. A tab is skipped when it has no records.
+   - Optional: **CLEANSED** (blue), **ALL RECORDS** (grey, adds an `EOC Category` column) and **CLEANED SOURCE** (green, dirty mode only).
+
+Try it with `samples/List FRVNT Wave 1 (demo).xlsx`. It is a messy, fictional 49-row list with a banner, a duplicate, odd spacing and mixed casing.
+
+---
+
 ## Run it
 
 **Windows:** double-click `run.bat`. It installs missing packages and opens http://localhost:8002.
@@ -143,9 +172,10 @@ uvicorn main:app --port 8002
 
 Try it with `samples/demo_lot_matchlink2.xlsx`. It is the G9 sample demo lot plus Employees, Annual Revenue and Industry columns and two extra test rows: a re-spelled company and a typo'd company. Its companies are fictional, so online research finds nothing for them; try research on a few real company names.
 
-The UI has two modes:
+The UI has three modes:
 - **All-in-One Formatter** (default)
 - **Classic Templater**: the original Match-Link output, unchanged
+- **EOC Break**: the End of Campaign report (see above)
 
 ### API
 
@@ -156,6 +186,8 @@ The UI has two modes:
 | `GET /api/download/{id}` | Download a result (single use, 30-minute TTL) |
 | `POST /api/parse-headers`, `POST /api/template` | Original Match-Link endpoints, unchanged |
 | `GET /api/database`, `POST /api/database` | Database connection status; connect (form `url`, `token`) or disconnect (empty `url`) |
+| `POST /api/eoc/analyze` | EOC Break: load a list (`file`, or `sheet_url`, or an earlier `source_id`) with optional `sheet`, `dirty`, `mapping` (JSON) and `overrides` (JSON, code → `Cleansed`/`DNC`/`Unreachable`/`Invalid`). Returns sheets, mapping, result-code counts with categories, the cleaning report and stats |
+| `POST /api/eoc/report` | EOC Break: build the workbook. Form fields: `source_id`, `sheet`, `dirty`, `mapping`, `overrides`, `campaign`, `export_cleansed`, `export_all`, `export_cleaned_source`. Download it with `/api/download/{id}` |
 | `GET /api/health` | Status, version, and whether Claude research credentials were found |
 
 The core is also usable without the web app:
@@ -181,7 +213,7 @@ result.data, result.edit_log, result.registry, result.summary
 
 ```bash
 pip install -r requirements-dev.txt
-pytest --cov=. --cov-report=term-missing   # 189 tests: 30 original + 159 new (no network needed)
+pytest --cov=. --cov-report=term-missing   # 214 tests: 30 original + 184 new (no network needed)
 ruff check . && ruff format --check .
 ```
 
@@ -213,16 +245,18 @@ matchlink-2/
 │   ├── industry.py         # standard industry list + keyword mapping
 │   ├── research.py         # online lookup for blanks (Wikidata, Claude web search)
 │   ├── sheetdb.py          # Google Sheets company database (read, merge, save)
+│   ├── eoc.py              # EOC Break: list parsing, cleaning, classification, report workbook
 │   ├── hygiene.py          # junk, phone, email, LinkedIn, DNC, column detection
 │   └── pipeline.py         # the all-in-one formatter
 ├── apps_script/MatchLinkDB.gs  # paste into the database sheet's Apps Script
-├── static/                 # web UI (index.html, app.js, style.css)
+├── static/                 # web UI (index.html, app.js, eoc.js, style.css)
 ├── tests/
 │   ├── test_templater.py   # original Match-Link suite (unchanged)
 │   ├── test_matchlink2.py  # MatchLink 2 suite
 │   ├── test_research.py    # industry + research suite (stubbed, offline)
-│   └── test_database.py    # company database suite (stubbed, offline)
-├── samples/demo_lot_matchlink2.xlsx
+│   ├── test_database.py    # company database suite (stubbed, offline)
+│   └── test_eoc.py         # EOC Break suite
+├── samples/                # demo_lot_matchlink2.xlsx, List FRVNT Wave 1 (demo).xlsx
 └── run.bat / run.sh / Dockerfile / docker-compose.yml
 ```
 
@@ -230,4 +264,4 @@ matchlink-2/
 
 ## Author & Attribution
 
-Developed by **Jan Gabriel Chavez** ([@jgmchavez-22](https://github.com/jgmchavez-22)), Database Management & Workflow Automation Specialist. MatchLink 2 extends the original Match-Link (MIT License).
+Developed by **Jan Gabriel Chavez** ([@jgmchavez-22](https://github.com/jgmchavez-22)), Database Management & Workflow Automation Specialist. MatchLink 2 extends the original Match-Link (MIT License) and includes EOC-Break-FRVNT (EOC Buff).

@@ -33,6 +33,7 @@ from fastapi.staticfiles import StaticFiles
 from matchlink import (
     FormatOptions,
     detect_columns,
+    eoc,
     get_column_letter,
     run_pipeline,
 )
@@ -115,15 +116,20 @@ class BoundedResultStore:
         for k in expired:
             self._store.pop(k, None)
 
-    def set(self, key: str, data: bytes, fmt: str) -> None:
+    def set(self, key: str, data: bytes, fmt: str, filename: str = "") -> None:
         self._evict_expired()
         if len(self._store) >= self.max_items:
             self._store.popitem(last=False)
         self._store[key] = {
             "data": data,
             "format": fmt,
+            "filename": filename,
             "created_at": time.time(),
         }
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        self._evict_expired()
+        return self._store.get(key)
 
     def pop(self, key: str) -> dict[str, Any] | None:
         self._evict_expired()
@@ -135,6 +141,8 @@ class BoundedResultStore:
 
 
 results_store = BoundedResultStore(max_items=100, ttl_seconds=1800)
+# EOC Break: uploaded / fetched source files kept between analyze and report
+eoc_sources = BoundedResultStore(max_items=20, ttl_seconds=3600)
 
 
 # ---------------------------------------------------------------------------
@@ -596,6 +604,150 @@ async def api_format(
         raise HTTPException(status_code=400, detail=f"Formatting failed: {str(e)}")
 
 
+# ---------------------------------------------------------------------------
+# EOC Break (End of Campaign report)
+# ---------------------------------------------------------------------------
+
+
+def _eoc_source(source_id: str) -> dict[str, Any]:
+    src = eoc_sources.get(source_id)
+    if not src:
+        raise HTTPException(404, "The list has expired. Load it again.")
+    return src
+
+
+def _eoc_parse(src: dict[str, Any], sheet: str, dirty: bool, mapping: str = ""):
+    sheets = eoc.read_sheets(src["data"], src["filename"])
+    m = json.loads(mapping) if mapping else None
+    return eoc.parse(sheets, sheet or None, dirty=dirty, mapping=m)
+
+
+def _eoc_view(parsed, overrides: dict[str, str] | None = None) -> dict[str, Any]:
+    classes = eoc.classify_codes(parsed.records, overrides)
+    codes = [
+        {
+            "code": code,
+            "count": n,
+            "category": classes.get(code, "Cleansed"),
+            "default": eoc.default_category(code)
+            if code != eoc.BLANK_CODE
+            else "Cleansed",
+        }
+        for code, n in eoc.code_counts(parsed.records)
+    ]
+    missing = [c for c, v in parsed.mapping.items() if not v]
+    return {
+        "sheet_names": parsed.sheet_names,
+        "sheet": parsed.sheet,
+        "headers": [h for h in parsed.headers if h],
+        "mapping": parsed.mapping,
+        "unmapped": missing,
+        "codes": codes,
+        "cleaning": parsed.cleaning,
+        "stats": eoc.stats(parsed.records, classes),
+        "preview": parsed.records[:50],
+        "columns": eoc.EXTRACT_COLS,
+    }
+
+
+@app.post("/api/eoc/analyze")
+async def api_eoc_analyze(
+    file: UploadFile | None = File(None),
+    sheet_url: str = Form(""),
+    source_id: str = Form(""),
+    sheet: str = Form(""),
+    dirty: bool = Form(True),
+    mapping: str = Form(""),
+    overrides: str = Form(""),
+) -> dict[str, Any]:
+    """Load a call list (upload, Google Sheet link, or earlier source_id)."""
+    try:
+        if source_id:
+            src = _eoc_source(source_id)
+        else:
+            if file is not None and file.filename:
+                data, name = await file.read(), file.filename
+            elif sheet_url.strip():
+                data = await asyncio.to_thread(
+                    eoc.fetch_google_sheet, sheet_url.strip()
+                )
+                name = "Google Sheet.xlsx"
+            else:
+                raise HTTPException(400, "Upload a file or paste a Google Sheets link.")
+            source_id = uuid.uuid4().hex
+            eoc_sources.set(source_id, data, "eoc", name)
+            src = _eoc_source(source_id)
+        parsed = await asyncio.to_thread(_eoc_parse, src, sheet, dirty, mapping)
+        if not parsed.mapping.get("Result Code"):
+            raise HTTPException(
+                400,
+                "No Result Code column found. Pick it under Column mapping, "
+                "or check the sheet / header row.",
+            )
+        view = _eoc_view(parsed, json.loads(overrides) if overrides else None)
+        campaign = (
+            eoc.campaign_from_filename(src["filename"])
+            if src["filename"] != "Google Sheet.xlsx"
+            else ""
+        )
+        return {
+            "source_id": source_id,
+            "filename": src["filename"],
+            "campaign": campaign,
+            **view,
+        }
+    except HTTPException:
+        raise
+    except (ValueError, PermissionError, OSError) as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(400, f"Could not read the list: {e}")
+
+
+@app.post("/api/eoc/report")
+async def api_eoc_report(
+    source_id: str = Form(...),
+    sheet: str = Form(""),
+    dirty: bool = Form(True),
+    mapping: str = Form(""),
+    overrides: str = Form(""),
+    campaign: str = Form(""),
+    export_cleansed: bool = Form(False),
+    export_all: bool = Form(False),
+    export_cleaned_source: bool = Form(False),
+) -> dict[str, Any]:
+    """Build the End of Campaign workbook with the chosen classification."""
+    src = _eoc_source(source_id)
+    try:
+        parsed = await asyncio.to_thread(_eoc_parse, src, sheet, dirty, mapping)
+        if not parsed.mapping.get("Result Code"):
+            raise HTTPException(400, "Map the Result Code column first.")
+        classes = eoc.classify_codes(
+            parsed.records, json.loads(overrides) if overrides else None
+        )
+        data, counts = await asyncio.to_thread(
+            eoc.build_workbook,
+            parsed.records,
+            classes,
+            export_cleansed,
+            export_all,
+            export_cleaned_source and dirty,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(400, f"Could not build the report: {e}")
+    filename = eoc.report_filename(campaign)
+    download_id = uuid.uuid4().hex
+    results_store.set(download_id, data, "eoc", filename)
+    return {
+        "download_id": download_id,
+        "filename": filename,
+        "stats": eoc.stats(parsed.records, classes),
+        "counts": counts,
+    }
+
+
 @app.get("/api/download/{download_id}")
 async def api_download(download_id: str) -> StreamingResponse:
     stored = results_store.pop(download_id)
@@ -608,6 +760,19 @@ async def api_download(download_id: str) -> StreamingResponse:
     file_bytes: bytes = stored["data"]
     fmt: str = stored["format"]
 
+    if stored.get("filename"):
+        from urllib.parse import quote
+
+        fname = stored["filename"]
+        ascii_name = fname.encode("ascii", "replace").decode().replace('"', "'")
+        return StreamingResponse(
+            io.BytesIO(file_bytes),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="{ascii_name}"; '
+                f"filename*=UTF-8''{quote(fname)}"
+            },
+        )
     if fmt == "csv":
         media, fname = "text/csv", "templated_companies.csv"
     elif fmt == "excel2":

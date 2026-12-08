@@ -792,3 +792,20 @@ body { align-items: flex-start; }
     flex-wrap: wrap;
 }
 #db-settings summary { cursor: pointer; }
+
+/* EOC Break */
+.eoc-codes select {
+    background: rgba(15, 23, 42, 0.6);
+    color: var(--text-primary, #fff);
+    border: 1px solid var(--border-color, rgba(255,255,255,0.15));
+    border-radius: 6px;
+    padding: 0.25rem 0.4rem;
+}
+.eoc-codes td.num { text-align: right; }
+.eoc-codes tr.changed td:first-child::after { content: " (changed)"; color: #fbbf24; font-size: 0.8em; }
+.cat-pill { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; margin-right: 0.4rem; vertical-align: middle; }
+.cat-Cleansed { background: #00B0F0; }
+.cat-DNC { background: #FF0000; }
+.cat-Unreachable { background: #7030A0; }
+.cat-Invalid { background: #FFC000; }
+.text-center { text-align: center; }

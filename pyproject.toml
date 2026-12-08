@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "matchlink-2"
-version = "2.1.0"
+version = "2.2.0"
 description = "All-in-one formatter: company name standardization, auto Company IDs, employee size and turnover bands, and Excel lookup helpers."
 readme = "README.md"
 requires-python = ">=3.10"

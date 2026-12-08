@@ -8,6 +8,9 @@ const el = {
     resultsSection: $('step-results'),
     modeFormat: $('mode-format'),
     modeClassic: $('mode-classic'),
+    modeEoc: $('mode-eoc'),
+    mlPanel: $('ml-panel'),
+    eocPanel: $('eoc-panel'),
     modeDesc: $('mode-desc'),
     toggleFile: $('toggle-file'),
     toggleText: $('toggle-text'),
@@ -65,7 +68,7 @@ const el = {
 };
 
 const state = {
-    mode: 'format', // 'format' | 'classic'
+    mode: 'format', // 'format' | 'classic' | 'eoc'
     inputMode: 'file', // 'file' | 'text'
     file: null,
     headers: [],
@@ -86,8 +89,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function applyMode() {
     const fmt = state.mode === 'format';
+    const isEoc = state.mode === 'eoc';
     el.modeFormat.classList.toggle('active', fmt);
-    el.modeClassic.classList.toggle('active', !fmt);
+    el.modeClassic.classList.toggle('active', state.mode === 'classic');
+    el.modeEoc.classList.toggle('active', isEoc);
+    el.mlPanel.classList.toggle('hidden', isEoc);
+    el.eocPanel.classList.toggle('hidden', !isEoc);
+    if (isEoc) {
+        el.modeDesc.textContent = 'EOC Break: load the finished campaign list (file or Google Sheet). Result codes are sorted into Cleansed, Do Not Call, Unreachable and Invalid, you can reclassify any code, and you get the End of Campaign Report workbook with a SUMMARY and one tab per category.';
+        return;
+    }
     document.querySelectorAll('.format-only').forEach((n) => n.classList.toggle('hidden', !fmt));
     el.modeDesc.textContent = fmt
         ? 'Upload a lot (CSV/Excel) or paste company names. MatchLink 2 standardizes names, assigns Company IDs, bands employee size and turnover to the locked brackets, standardizes industry, can look up blanks online, cleans contacts, and flags anything unclear for human review.'
@@ -209,6 +220,7 @@ function handleTextAreaInput() {
 function setupListeners() {
     el.modeFormat.addEventListener('click', () => { state.mode = 'format'; applyMode(); });
     el.modeClassic.addEventListener('click', () => { state.mode = 'classic'; applyMode(); });
+    el.modeEoc.addEventListener('click', () => { state.mode = 'eoc'; applyMode(); });
 
     el.toggleFile.addEventListener('click', () => {
         state.inputMode = 'file';

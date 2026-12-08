@@ -469,7 +469,7 @@ def test_api_format_with_research(monkeypatch):
 def test_api_health_reports_claude_status():
     body = TestClient(app).get("/api/health").json()
     assert "claude_research_configured" in body
-    assert body["version"] == "2.1.0"
+    assert body["version"] == "2.2.0"
 
 
 def test_analyze_detects_industry_column():
