@@ -11,6 +11,8 @@ const el = {
     modeEoc: $('mode-eoc'),
     modeRaw: $('mode-raw'),
     modeGems: $('mode-gems'),
+    modeFervent: $('mode-fervent'),
+    ferventPanel: $('fervent-panel'),
     gemsPanel: $('gems-panel'),
     rawPanel: $('raw-panel'),
     chkVerify: $('chk-verify'),
@@ -99,6 +101,9 @@ function applyMode() {
     const isEoc = state.mode === 'eoc';
     const isRaw = state.mode === 'raw';
     const isGems = state.mode === 'gems';
+    const isFv = state.mode === 'fervent';
+    el.modeFervent.classList.toggle('active', isFv);
+    el.ferventPanel.classList.toggle('hidden', !isFv);
     el.modeGems.classList.toggle('active', isGems);
     el.gemsPanel.classList.toggle('hidden', !isGems);
     el.modeRaw.classList.toggle('active', isRaw);
@@ -106,7 +111,13 @@ function applyMode() {
     el.modeFormat.classList.toggle('active', fmt);
     el.modeClassic.classList.toggle('active', state.mode === 'classic');
     el.modeEoc.classList.toggle('active', isEoc);
-    el.mlPanel.classList.toggle('hidden', isEoc || isRaw || isGems);
+    el.mlPanel.classList.toggle('hidden', isEoc || isRaw || isGems || isFv);
+    if (isFv) {
+        el.eocPanel.classList.add('hidden');
+        el.rawPanel.classList.add('hidden');
+        el.modeDesc.textContent = 'Fervent Lot Cleaner: turn a contact lot into a dialer-ready sheet. Pick the target countries or regions, paste excluded titles, then clean. Every removed phone number is listed with its reason and can be restored before you download. Runs in your browser; the lot never leaves your computer.';
+        return;
+    }
     if (isGems) {
         el.eocPanel.classList.add('hidden');
         el.rawPanel.classList.add('hidden');
@@ -248,6 +259,7 @@ function setupListeners() {
     el.modeEoc.addEventListener('click', () => { state.mode = 'eoc'; applyMode(); window.ML2SmokeBreak?.(); });
     el.modeRaw.addEventListener('click', () => { state.mode = 'raw'; applyMode(); window.ML2Zipper?.(el.modeRaw); });
     el.modeGems.addEventListener('click', () => { state.mode = 'gems'; applyMode(); });
+    el.modeFervent.addEventListener('click', () => { state.mode = 'fervent'; applyMode(); window.ML2FerventOpen?.(); });
 
     el.toggleFile.addEventListener('click', () => {
         state.inputMode = 'file';
@@ -573,7 +585,10 @@ el.btnDbConnect.addEventListener('click', async () => {
         list.innerHTML = d.gems.map((g) => `
             <div class="gem-card" data-id="${esc(g.id)}">
                 <div class="gem-head">
-                    <div><h3>${esc(g.title)}</h3><p class="muted">${esc(g.note)}</p></div>
+                    <div class="gem-title">
+                        <button type="button" class="gem-star" aria-pressed="false" title="Add to favorites" aria-label="Add ${esc(g.title)} to favorites"><i class="fa-regular fa-star"></i></button>
+                        <div><h3>${esc(g.title)}</h3><p class="muted">${esc(g.note)}</p></div>
+                    </div>
                     <div class="gem-actions">
                         <button type="button" class="btn btn-primary gem-copy"><i class="fa-solid fa-copy"></i> <span>Copy</span></button>
                         <button type="button" class="btn btn-secondary gem-dl"><i class="fa-solid fa-download"></i> <span>.md</span></button>
@@ -591,6 +606,41 @@ el.btnDbConnect.addEventListener('click', async () => {
             card.querySelector('.gem-dl').addEventListener('click', () => download(g.filename, filled(g, card)));
             const ta = card.querySelector('.gem-items');
             if (ta) ta.addEventListener('input', () => { card.querySelector('.gem-text').textContent = filled(g, card); });
+            card.querySelector('.gem-star').addEventListener('click', () => {
+                const favs = loadFavs();
+                if (favs.has(g.id)) favs.delete(g.id); else favs.add(g.id);
+                saveFavs(favs);
+                showFavs(d.gems.map((x) => x.id));
+            });
         });
+        showFavs(d.gems.map((x) => x.id));
     }).catch(() => { list.textContent = 'Could not load the prompts.'; });
+
+    // Favorites: tick a star and the Gem moves to the top. Kept in this browser
+    // (localStorage), so each person has their own.
+    const FAV_KEY = 'ml2.gemFavorites';
+    function loadFavs() {
+        try { return new Set(JSON.parse(localStorage.getItem(FAV_KEY) || '[]')); } catch { return new Set(); }
+    }
+    function saveFavs(favs) {
+        try { localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); } catch { /* private mode: stars last until reload */ }
+    }
+    function showFavs(order) {
+        const favs = loadFavs();
+        const sorted = [...order.filter((id) => favs.has(id)), ...order.filter((id) => !favs.has(id))];
+        sorted.forEach((id) => {
+            const card = list.querySelector(`.gem-card[data-id="${id}"]`);
+            const on = favs.has(id);
+            const star = card.querySelector('.gem-star');
+            const title = card.querySelector('h3').textContent;
+            card.classList.toggle('is-fav', on);
+            star.setAttribute('aria-pressed', String(on));
+            star.title = on ? 'Remove from favorites' : 'Add to favorites';
+            star.setAttribute('aria-label', `${on ? 'Remove' : 'Add'} ${title} ${on ? 'from' : 'to'} favorites`);
+            star.querySelector('i').className = on ? 'fa-solid fa-star' : 'fa-regular fa-star';
+            list.appendChild(card); // moving keeps anything typed in the card
+        });
+        const count = $('gems-fav-count');
+        if (count) count.textContent = favs.size ? `★ ${favs.size} favorite${favs.size === 1 ? '' : 's'} pinned to the top` : 'Tick ☆ to pin a Gem to the top';
+    }
 })();

@@ -19,6 +19,7 @@ import json
 import math
 import os
 import re
+import sys
 import tempfile
 import threading
 import time
@@ -50,8 +51,21 @@ from matchlink.names import clean_company_name, standardize_legal_suffixes
 from matchlink.research import claude_configured
 from matchlink.sheetdb import DB_COLUMNS, SheetDatabase, connection_mode
 
-RESEARCH_CACHE = str(Path(__file__).resolve().parent / "research_cache.json")
-CONFIG_PATH = Path(__file__).resolve().parent / "matchlink_config.json"
+# CODE_DIR holds the page and bundled files. APP_DIR holds what MatchLink writes
+# (settings, research cache, output); in the portable exe that is the folder the
+# exe sits in, since the code itself is unpacked to a temporary folder.
+CODE_DIR = Path(__file__).resolve().parent
+
+
+def _app_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return CODE_DIR
+
+
+APP_DIR = _app_dir()
+RESEARCH_CACHE = str(APP_DIR / "research_cache.json")
+CONFIG_PATH = APP_DIR / "matchlink_config.json"
 
 
 def load_config() -> dict[str, Any]:
@@ -890,7 +904,7 @@ async def api_download(download_id: str) -> StreamingResponse:
 # ---------------------------------------------------------------------------
 
 UPLOAD_ROOT = Path(tempfile.gettempdir()) / "matchlink2_uploads"
-DEFAULT_OUTPUT = Path(__file__).resolve().parent / "output"
+DEFAULT_OUTPUT = APP_DIR / "output"
 RAW_JOBS: OrderedDict[str, dict[str, Any]] = OrderedDict()
 _RAW_LOCK = threading.Lock()
 _LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
@@ -1084,7 +1098,7 @@ async def api_raw_file(job_id: str, key: str):
     return FileResponse(path, filename=Path(path).name)
 
 
-STATIC_DIR = Path(__file__).resolve().parent / "static"
+STATIC_DIR = CODE_DIR / "static"
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 

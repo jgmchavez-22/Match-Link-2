@@ -1,7 +1,7 @@
 """
 Copy-paste Gem prompts from "GAB's GEM MASTERLIST" (Google Doc), plus
-Domain Expansion - Unlimited Domain, Network Enhancer, G9 Transcription Pro
-and Proposal Section Diagnostic & Rewrite.
+G9 Transcription Pro, Domain Expansion - Unlimited Domain and Network
+Enhancer.
 
 Each prompt lives in matchlink/data/gems/<id>.md exactly as the team uses it,
 so it can be copied into Gemini / ChatGPT / Claude or downloaded as a .md file.
@@ -22,6 +22,12 @@ GEMS: dict[str, tuple[str, str]] = {
         "Gemini Gem. MatchLink 2's Job Title Screener does the rule-based part "
         "(approved exact titles, excluded and target keywords).",
     ),
+    "g9_transcription_pro": (
+        "G9 Transcription Pro",
+        "Meeting transcript, audio or video in; clean-read transcript out, plus a "
+        "G9 Outsourcing summary, action items and recommendations. Paste or attach "
+        "the meeting after the prompt.",
+    ),
     "annual_revenue_estimator": (
         "Annual Revenue Estimator",
         "Uses the same 5 brackets as Turnover (Std).",
@@ -40,18 +46,6 @@ GEMS: dict[str, tuple[str, str]] = {
         "Claude Code command for slow or dropping connections: measures layer by "
         "layer and asks before changing anything. Save the .md in "
         ".claude/commands/ to run it as /network_enhancer.",
-    ),
-    "g9_transcription_pro": (
-        "G9 Transcription Pro",
-        "Meeting transcript, audio or video in; clean-read transcript out, plus a "
-        "G9 Outsourcing summary, action items and recommendations. Paste or attach "
-        "the meeting after the prompt.",
-    ),
-    "proposal_rewrite": (
-        "Proposal Section Diagnostic & Rewrite",
-        "Attach a screenshot of a proposal slide or page: you get what hurts its "
-        "clarity, a decision-ready rewrite, a 10-second version, layout fixes and "
-        "gaps to fill. Never invents numbers.",
     ),
 }
 # Optional extras shown on a card: a tool to open first, and the steps to follow

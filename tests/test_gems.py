@@ -13,12 +13,11 @@ def test_prompts_load_with_their_key_rules():
     by = {g["id"]: g for g in gems.list_gems()}
     assert list(by) == [
         "job_screener",
+        "g9_transcription_pro",
         "annual_revenue_estimator",
         "employee_size_estimator",
         "domain_expansion",
         "network_enhancer",
-        "g9_transcription_pro",
-        "proposal_rewrite",
     ]
     js = by["job_screener"]["text"]
     assert "EXACT original job title" in js
@@ -52,12 +51,11 @@ def test_api_list_and_downloads():
     d = c.get("/api/gems").json()
     assert [g["title"] for g in d["gems"]] == [
         "Job Screener",
+        "G9 Transcription Pro",
         "Annual Revenue Estimator",
         "Employee Size Estimator",
         "Domain Expansion - Unlimited Domain",
         "Network Enhancer",
-        "G9 Transcription Pro",
-        "Proposal Section Diagnostic & Rewrite",
     ]
     r = c.get("/api/gems/job_screener.md")
     assert r.status_code == 200
@@ -120,21 +118,6 @@ def test_g9_card_links_transcrisper_and_says_what_to_attach():
         for i, g in by.items()
         if i != "g9_transcription_pro"
     )
-
-
-def test_proposal_rewrite_keeps_its_rules_and_sections():
-    text = gems.get_text("proposal_rewrite")
-    assert text.startswith("# Proposal Section Diagnostic & Rewrite Prompt\n")
-    assert "**Zero fabrication:**" in text
-    for section in (
-        "What's Hurting Clarity Now",
-        "Recommended Rewrite (Decision-Ready)",
-        "10-Second Executive Scan Version",
-        "Layout & Visual Hierarchy Fixes",
-        "High-Impact Gaps (Optional)",
-    ):
-        assert f"**{section}**" in text
-    assert text.rstrip().endswith("under 10 seconds.")
 
 
 def test_page_links_the_author_profile():

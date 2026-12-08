@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MatchLink 2 - All-in-One Formatter</title>
+    <link rel="icon" type="image/png" href="static/img/g9-favicon.png">
+    <meta name="theme-color" content="#111215">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -19,7 +21,8 @@
     <div class="app-container wide">
         <header class="app-header animate-fade-in">
             <div class="logo">
-                <i class="fa-solid fa-wand-magic-sparkles logo-icon"></i>
+                <img class="brand-logo" src="static/img/g9-logo-reversed.png" alt="G9 Outsourcing" width="308" height="231">
+                <span class="brand-divider" aria-hidden="true"></span>
                 <span class="logo-text">Match<span>Link</span> <span class="version-pill">2</span></span>
             </div>
             <p class="tagline">All-in-one formatter: standardized company names, auto Company IDs, employee size, turnover &amp; industry, online lookup for blanks, contact verification, job title screening, the classic Cleaned Name / Left 25 / 15 / 10 helpers, the EOC Break report, and Auto-Unzip for raw zips</p>
@@ -40,6 +43,9 @@
                     </button>
                     <button class="toggle-btn" id="mode-raw" type="button">
                         <i class="fa-solid fa-file-zipper"></i> Auto-Unzip
+                    </button>
+                    <button class="toggle-btn" id="mode-fervent" type="button">
+                        <i class="fa-solid fa-broom"></i> Fervent Lot Cleaner
                     </button>
                     <button class="toggle-btn" id="mode-gems" type="button">
                         <i class="fa-solid fa-gem"></i> Gem Prompts
@@ -236,9 +242,68 @@
 
 
                 <!-- Gem Prompts: copy-paste prompts from GAB's GEM MASTERLIST -->
+                <!-- Fervent Lot Cleaner: dialer-ready contact lots, all in the browser -->
+                <div id="fervent-panel" class="hidden">
+                    <div class="fv-grid">
+                        <div class="config-box fv-card">
+                            <div class="params-header"><i class="fa-solid fa-file-excel text-indigo"></i><h3>1 · Contact lot file</h3></div>
+                            <p class="muted">Excel (.xlsx/.xls) or CSV.</p>
+                            <div class="fv-drop" id="fv-drop" role="button" tabindex="0">Drag &amp; drop your file here, or <strong>click to browse</strong>
+                                <input type="file" id="fv-file" accept=".xlsx,.xls,.csv" hidden>
+                            </div>
+                            <div class="fv-file-row hidden" id="fv-file-row"></div>
+                            <p class="fv-small">Tip: if nothing appears after you pick a file, make sure it isn't open in Excel, then try again.</p>
+                        </div>
+                        <div class="config-box fv-card">
+                            <div class="params-header"><i class="fa-solid fa-earth-asia text-indigo"></i><h3>2 · Target country / countries</h3></div>
+                            <p class="muted">Comma-separated. Contacts whose numbers don't match any target country are tagged <em>Number outside specified country</em>.</p>
+                            <input type="text" id="fv-countries" class="text-input" list="fv-country-list" placeholder="e.g. United States, United Kingdom" aria-label="Target countries">
+                            <datalist id="fv-country-list"></datalist>
+                            <div class="fv-small" id="fv-ctry-status"></div>
+                            <div class="fv-regions-head">
+                                <span class="muted">Or target by region (tick to add all its countries)</span>
+                                <label class="fv-allreg"><input type="checkbox" id="fv-all-regions"> All regions</label>
+                            </div>
+                            <div class="fv-region-chips" id="fv-region-chips"></div>
+                        </div>
+                        <div class="config-box fv-card">
+                            <div class="params-header"><i class="fa-solid fa-user-slash text-indigo"></i><h3>3 · Excluded job titles</h3></div>
+                            <p class="muted">One title or keyword per line. A Job Title containing any of these as a whole word or phrase is tagged <em>DNC - Not Target Job Title</em> (case-insensitive).</p>
+                            <textarea id="fv-excluded" class="text-input" rows="4" placeholder="intern&#10;student&#10;assistant&#10;retired" aria-label="Excluded job titles"></textarea>
+                            <button class="btn btn-secondary fv-small-btn" id="fv-load-txt" type="button"><i class="fa-solid fa-file-lines"></i> <span>Load .txt file…</span></button>
+                            <input type="file" id="fv-txt-file" accept=".txt" hidden>
+                        </div>
+                        <div class="config-box fv-card">
+                            <div class="params-header"><i class="fa-solid fa-play text-indigo"></i><h3>4 · Run</h3></div>
+                            <p class="muted">Adds Upload / Result Code, splits names, cleans phones to digits with country code (up to 3), adds Region, screens titles, sorts, and puts the columns in dialer order. Runs in your browser; the lot is never uploaded.</p>
+                            <div class="fv-btns">
+                                <button class="btn btn-primary" id="fv-run" type="button" disabled><span>Clean &amp; Preview</span><i class="fa-solid fa-broom"></i></button>
+                                <button class="btn btn-secondary" id="fv-download" type="button" disabled><i class="fa-solid fa-file-arrow-down"></i> <span>Download cleaned .xlsx</span></button>
+                            </div>
+                            <div id="fv-log" class="fv-log" aria-live="polite"></div>
+                        </div>
+                    </div>
+
+                    <div id="fv-summary" class="hidden"><div class="fv-chips" id="fv-chips"></div></div>
+
+                    <div id="fv-deleted" class="fv-deleted hidden">
+                        <h3><i class="fa-solid fa-triangle-exclamation"></i> Deleted Phone Numbers</h3>
+                        <p class="fv-small" id="fv-del-count"></p>
+                        <div class="fv-del-filters">
+                            <input type="text" id="fv-del-search" class="text-input" placeholder="Search name / company / number…" aria-label="Search deleted numbers">
+                            <select id="fv-del-reason" class="text-input" aria-label="Filter by reason"><option value="">All reasons</option></select>
+                            <button class="btn btn-secondary" id="fv-restore-all" type="button" disabled><i class="fa-solid fa-rotate-left"></i> <span>Restore All Visible</span></button>
+                        </div>
+                        <div class="table-scroll"><table class="preview-table" id="fv-del-table"></table></div>
+                    </div>
+
+                    <div class="table-scroll hidden" id="fv-table-wrap"><table class="preview-table" id="fv-table"></table></div>
+                </div>
+
                 <div id="gems-panel" class="hidden">
                     <div class="gems-toolbar">
                         <span class="muted" id="gems-source"></span>
+                        <span class="muted gems-fav-count" id="gems-fav-count"></span>
                         <a class="btn btn-secondary" href="/api/gems/all.md" download><i class="fa-solid fa-file-arrow-down"></i> <span>Download all (.md)</span></a>
                     </div>
                     <div id="gems-list"></div>
@@ -448,5 +513,7 @@
     <script src="static/zipper.js"></script>
     <script src="static/rawfeed.js"></script>
     <script src="static/domain_expansion.js"></script>
+    <script src="static/fervent_engine.js"></script>
+    <script src="static/fervent.js"></script>
 </body>
 </html>

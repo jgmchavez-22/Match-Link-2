@@ -2,7 +2,7 @@
 
 > One upload: standardized company names, auto-assigned Company IDs, employee size, turnover and industry standardized (with optional online lookup for blanks), cleaned contacts, review flags, and the original Match-Link `Cleaned Name` / `LEFT 25 / 15 / 10` helper columns, plus the **AI Checklists** (contact verification, job title screening). Also **EOC Break**, the End of Campaign report, and **Auto-Unzip**, which turns the raw Incall zips into one clean Master List.
 
-MatchLink 2 builds on [Match-Link](https://github.com/jgmchavez-22/Match-Link) and keeps every original feature. It also includes [EOC-Break-FRVNT](https://github.com/jgmchavez-22/EOC-Break-FRVNT) as the **EOC Break** mode. It adds the formatting steps from the G9 data-cleaning workflow proposal (Part A: UPDATING), so one lot comes out paste-ready for the masterlist and for the Part B database.
+MatchLink 2 builds on [Match-Link](https://github.com/jgmchavez-22/Match-Link) and keeps every original feature. It also includes [EOC-Break-FRVNT](https://github.com/jgmchavez-22/EOC-Break-FRVNT) as the **EOC Break** mode and [contact-lot-cleaner](https://github.com/jgmchavez-22/contact-lot-cleaner) as the **Fervent Lot Cleaner** mode. It adds the formatting steps from the G9 data-cleaning workflow proposal (Part A: UPDATING), so one lot comes out paste-ready for the masterlist and for the Part B database.
 
 ---
 
@@ -174,9 +174,28 @@ The five checklists the team runs today, and where each one lives in MatchLink 2
 
 ### Gem Prompts (copy & paste)
 
-The **Gem Prompts** tab holds the team prompts from *GAB's GEM MASTERLIST* (**Job Screener**, **Annual Revenue Estimator**, **Employee Size Estimator**) and **Domain Expansion - Unlimited Domain**, which finds the company domain from a company name or an email, one per line. It also has **Network Enhancer**, a Claude Code command for slow or dropping connections: it measures layer by layer (Wi-Fi/NIC, gateway, ISP, MTU, DNS, TCP) and stops for your approval before changing any setting. Save `network_enhancer.md` in `.claude/commands/` and run it as `/network_enhancer`. **G9 Transcription Pro** turns a meeting transcript, audio or video into a clean-read transcript, then adds a G9 Outsourcing summary, an action-item table and recommendations; its card has a **Transcrisper** button (opens https://transcrisper.com/): run the recording through Transcrisper first, then attach both the transcript and the video recording alongside the prompt. **Proposal Section Diagnostic & Rewrite** takes a screenshot of a proposal slide or page and returns what hurts its clarity, a decision-ready rewrite, a 10-second version, layout fixes and gaps to fill, without inventing numbers. Each one has a **Copy** button and a **.md** download, and **Download all (.md)** saves them in one file. For the Revenue Estimator you can paste your companies/domains first; they go where the prompt says `[Insert Your List of Companies/Domains Here]`. The prompts live in [`matchlink/data/gems/`](matchlink/data/gems/); edit a file there to update a prompt. The revenue brackets and employee ranges in the prompts match `Turnover (Std)` and `Employee Size (Std)` exactly (a test checks this).
+The **Gem Prompts** tab holds the team prompts from *GAB's GEM MASTERLIST* (**Job Screener**, **Annual Revenue Estimator**, **Employee Size Estimator**), **G9 Transcription Pro** (second in the list) and **Domain Expansion - Unlimited Domain**, which finds the company domain from a company name or an email, one per line. It also has **Network Enhancer**, a Claude Code command for slow or dropping connections: it measures layer by layer (Wi-Fi/NIC, gateway, ISP, MTU, DNS, TCP) and stops for your approval before changing any setting. Save `network_enhancer.md` in `.claude/commands/` and run it as `/network_enhancer`. **G9 Transcription Pro** turns a meeting transcript, audio or video into a clean-read transcript, then adds a G9 Outsourcing summary, an action-item table and recommendations; its card has a **Transcrisper** button (opens https://transcrisper.com/): run the recording through Transcrisper first, then attach both the transcript and the video recording alongside the prompt. Each one has a **Copy** button and a **.md** download, and **Download all (.md)** saves them in one file. For the Revenue Estimator you can paste your companies/domains first; they go where the prompt says `[Insert Your List of Companies/Domains Here]`. The prompts live in [`matchlink/data/gems/`](matchlink/data/gems/); edit a file there to update a prompt. The revenue brackets and employee ranges in the prompts match `Turnover (Std)` and `Employee Size (Std)` exactly (a test checks this).
+
+**Favorites:** tick the ☆ on a card and that Gem moves to the top (★). Untick it to put it back in its usual place. Favorites are kept in your browser, so each person has their own, and they stay after a reload.
 
 Easter egg: copy or download the Domain Expansion prompt, or click its title, and a domain opens with the clip in `static/sfx/domain_expansion.mp3`. The domain closes when the clip ends, or on click or Esc. Without that file it falls back to a sound made in the browser.
+
+---
+
+## Fervent Lot Cleaner (dialer-ready contact lots)
+
+From [contact-lot-cleaner](https://github.com/jgmchavez-22/contact-lot-cleaner), with the same rules as its web app. Load a contact lot (Excel or CSV), type the target countries or tick regions, paste the excluded job titles (or load a `.txt`), then **Clean & Preview**:
+
+1. **Upload / Result Code.** `Upload` = `Yes`; `Result Code` = `New`, `DNC - Not Target Job Title`, `Number outside specified country` or `No Number`.
+2. **Names.** `Full Name` is split into `First Name` / `Last Name` (or built from them).
+3. **Phones.** Every number is checked with libphonenumber and written as digits with the country code. Up to 3 numbers in the target countries are kept (`Phone`, `Phone 2`, `Phone3`). If a contact's only number is outside the targets, it is kept, the contact is tagged, and Country / Region come from that number.
+4. **Region** from the country (SEA, ANZ, NA, UKI, DACH, BAN, FSE, MEA, …).
+5. **Job titles** matching an excluded word or phrase (whole words only, so "intern" does not match "International") are tagged DNC.
+6. **Sort** by Phone, Phone 2, Phone3, Company Name, Country, with No Number rows last, and **dialer column order**. Other columns are kept on the right.
+
+**Deleted Phone Numbers** lists every number left out, with the reason (outside target country, invalid, duplicate, over the 3-phone limit, digits lost in the source file). Search or filter it, and **Restore** a number (or **Restore All Visible**) to put it back in the contact's next free phone slot. If all 3 are full it takes `Phone3`, and the number it replaces is listed as *Swapped out by restore*. The preview and the download update right away. **Download cleaned .xlsx** saves `<file>_cleaned.xlsx`.
+
+Everything runs in your browser: the lot is never sent to the server. The two libraries it uses are in `static/vendor/` (see its README) and load the first time the tab opens.
 
 ---
 
@@ -216,13 +235,25 @@ uvicorn main:app --port 8002
 
 **Docker:** `docker compose up --build`, then open http://localhost:8002.
 
+### Portable exe (no Python needed)
+
+`MatchLink2.exe` is one file you can copy to any Windows PC (a USB stick, a shared drive) and double-click. A window opens with the address and your browser opens MatchLink 2; close the window to stop it. It runs only on that computer (127.0.0.1), on port 8002 or the next free port. Settings (`matchlink_config.json`), the research cache and the Auto-Unzip `output` folder are kept next to the exe, so keep it in a folder you can write to. The first start takes a few seconds while it unpacks. The fonts and icons load from the internet; offline, the page still works with plain fonts.
+
+To build it, double-click `build_exe.bat` (or run `python -m PyInstaller matchlink2.spec --noconfirm`). The exe lands in `dist\MatchLink2.exe`. Windows SmartScreen may warn the first time because the exe is not signed: choose **More info → Run anyway**.
+
+### G9 look
+
+The page uses the G9 Outsourcing colors (red `#e8182f`, orange `#f26b3a`, yellow `#fbbf3c`, from the G9 logo and slides) and shows the G9 logo in the header, the browser tab and the exe icon. The colors are CSS variables at the top of `static/style.css`; the logo files are in `static/img/` (`g9-logo.png` is the original, `g9-logo-reversed.png` has white lettering for the dark page).
+
 Try it with `samples/demo_lot_matchlink2.xlsx`. It is the G9 sample demo lot plus Employees, Annual Revenue and Industry columns and two extra test rows: a re-spelled company and a typo'd company. Its companies are fictional, so online research finds nothing for them; try research on a few real company names.
 
-The UI has four modes:
+The UI has six tabs:
 - **All-in-One Formatter** (default), with the AI Checklists options
 - **Classic Templater**: the original Match-Link output, unchanged
 - **EOC Break**: the End of Campaign report (see above)
 - **Auto-Unzip**: raw zips → one clean Master List (see above)
+- **Fervent Lot Cleaner**: dialer-ready contact lots with the Deleted Phone Numbers review (see above)
+- **Gem Prompts**: copy or download the team prompts, star your favorites (see above)
 
 ### API
 
@@ -267,9 +298,11 @@ result.data, result.edit_log, result.registry, result.summary
 
 ```bash
 pip install -r requirements-dev.txt
-pytest --cov=. --cov-report=term-missing   # 238 tests: 30 original + 208 new (no network needed)
+pytest --cov=. --cov-report=term-missing   # 251 tests: 30 original + 221 new (no network needed)
 ruff check . && ruff format --check .
 ```
+
+The Fervent Lot Cleaner engine runs in the browser, so its rules are checked with Node (`node tests/js/fervent_engine.test.js`); pytest runs that file when Node is installed and skips it otherwise.
 
 **Performance:** a synthetic 100,000-row lot runs through the pipeline in about 21 seconds on a desktop.
 - Near-match detection is skipped above 50,000 unique companies. The Summary says when this happens.
@@ -310,7 +343,7 @@ matchlink-2/
 │   ├── hygiene.py          # junk, phone, email, LinkedIn, DNC, column detection
 │   └── pipeline.py         # the all-in-one formatter
 ├── apps_script/MatchLinkDB.gs  # paste into the database sheet's Apps Script
-├── static/                 # web UI (index.html, app.js, eoc.js, rawfeed.js, domain_expansion.js, style.css)
+├── static/                 # web UI (index.html, app.js, eoc.js, rawfeed.js, fervent.js + fervent_engine.js, domain_expansion.js, style.css, img/ G9 logo, vendor/)
 ├── tests/
 │   ├── test_templater.py   # original Match-Link suite (unchanged)
 │   ├── test_matchlink2.py  # MatchLink 2 suite
@@ -319,8 +352,12 @@ matchlink-2/
 │   ├── test_eoc.py         # EOC Break suite
 │   ├── test_rawfeed.py     # Auto-Unzip suite (synthetic zips, gates, API)
 │   ├── test_checklists.py  # AI Checklists suite
-│   └── test_gems.py        # Gem Prompts suite
+│   ├── test_gems.py        # Gem Prompts suite
+│   ├── test_portable.py    # G9 look + portable exe launcher
+│   ├── test_fervent.py     # Fervent Lot Cleaner + Gem favorites (runs js/fervent_engine.test.js with Node)
+│   └── js/                 # Node checks for the browser-side engine
 ├── samples/                # demo_lot_matchlink2.xlsx, List FRVNT Wave 1 (demo).xlsx
+├── portable.py / matchlink2.spec / build_exe.bat / g9.ico  # portable MatchLink2.exe
 └── run.bat / run.sh / Dockerfile / docker-compose.yml
 ```
 

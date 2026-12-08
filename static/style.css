@@ -1,21 +1,28 @@
-/* Premium Styling for MatchLink Company Name Templater */
+/* MatchLink 2 styles, in G9 Outsourcing colors */
 
 :root {
-    --bg-base: #08080c;
-    --bg-surface: rgba(18, 18, 30, 0.5);
-    --bg-surface-hover: rgba(28, 28, 45, 0.7);
+    /* G9 Outsourcing colors, taken from the G9 logo and slides */
+    --g9-red: #e8182f;
+    --g9-orange: #f26b3a;
+    --g9-yellow: #fbbf3c;
+    --g9-charcoal: #2b2f36;
+
+    --bg-base: #111215;
+    --bg-surface: rgba(30, 32, 38, 0.55);
+    --bg-surface-hover: rgba(40, 43, 50, 0.72);
     --border-color: rgba(255, 255, 255, 0.08);
-    --border-color-active: rgba(99, 102, 241, 0.5);
-    
+    --border-color-active: rgba(232, 24, 47, 0.5);
+
     --text-primary: #f3f4f6;
-    --text-secondary: #9ca3af;
-    --text-muted: #6b7280;
-    
-    --color-primary: #6366f1; /* Indigo */
-    --color-secondary: #a855f7; /* Purple */
+    --text-secondary: #a3a7ae;
+    --text-muted: #757a83;
+
+    --color-primary: var(--g9-red);
+    --color-secondary: var(--g9-orange);
+    --color-accent: var(--g9-yellow);
     --color-success: #10b981; /* Emerald */
     --color-error: #ef4444; /* Rose */
-    
+
     --font-main: 'Outfit', sans-serif;
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -54,7 +61,7 @@ body {
     position: absolute;
     border-radius: 50%;
     filter: blur(120px);
-    opacity: 0.18;
+    opacity: 0.14;
     mix-blend-mode: screen;
     animation: float 25s infinite alternate ease-in-out;
 }
@@ -72,7 +79,7 @@ body {
     right: -15%;
     width: 60vw;
     height: 60vw;
-    background: radial-gradient(circle, var(--color-secondary) 0%, transparent 70%);
+    background: radial-gradient(circle, var(--color-accent) 0%, transparent 70%);
     animation-delay: -12s;
 }
 
@@ -193,9 +200,9 @@ body {
 }
 
 .toggle-btn.active {
-    background: rgba(99, 102, 241, 0.12);
-    border-color: rgba(99, 102, 241, 0.35);
-    color: #818cf8;
+    background: rgba(232, 24, 47, 0.12);
+    border-color: rgba(232, 24, 47, 0.35);
+    color: #ff7b6e;
     font-weight: 600;
 }
 
@@ -215,7 +222,7 @@ body {
 
 .upload-zone:hover {
     border-color: var(--color-primary);
-    background: rgba(99, 102, 241, 0.03);
+    background: rgba(232, 24, 47, 0.03);
     transform: translateY(-2px);
 }
 
@@ -300,7 +307,7 @@ body {
 
 .text-input-zone:focus-within {
     border-color: var(--color-primary);
-    background: rgba(99, 102, 241, 0.02);
+    background: rgba(232, 24, 47, 0.02);
 }
 
 .text-input-zone textarea {
@@ -376,7 +383,7 @@ select {
 select:focus {
     outline: none;
     border-color: var(--color-primary);
-    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+    box-shadow: 0 0 0 2px rgba(232, 24, 47, 0.25);
 }
 
 select option {
@@ -469,7 +476,7 @@ select option {
 }
 
 .text-indigo {
-    color: #818cf8 !important;
+    color: #ff7b6e !important;
 }
 
 /* Checkbox Styling */
@@ -570,13 +577,13 @@ select option {
 .btn-primary {
     background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
     color: #fff;
-    box-shadow: 0 4px 15px rgba(99, 102, 241, 0.35);
+    box-shadow: 0 4px 15px rgba(232, 24, 47, 0.35);
     width: 100%;
 }
 
 .btn-primary:hover:not(:disabled) {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+    box-shadow: 0 6px 20px rgba(232, 24, 47, 0.5);
     filter: brightness(1.1);
 }
 
@@ -730,6 +737,14 @@ select option {
 
 /* ===================== MatchLink 2 additions ===================== */
 .app-container.wide { max-width: 1100px; }
+.logo { gap: 1.1rem; }
+.brand-logo { height: 64px; width: auto; display: block; }
+.brand-divider { width: 2px; align-self: stretch; margin: 0.35rem 0; border-radius: 2px;
+    background: linear-gradient(180deg, var(--g9-red), var(--g9-yellow)); }
+@media (max-width: 520px) {
+    .brand-logo { height: 48px; }
+    .logo-text { font-size: 1.8rem; }
+}
 .version-pill {
     display: inline-block; font-size: 0.9rem; font-weight: 700; padding: 0.1rem 0.55rem;
     margin-left: 0.35rem; border-radius: 999px; vertical-align: middle;
@@ -771,7 +786,7 @@ code { background: rgba(255, 255, 255, 0.06); padding: 0.05rem 0.35rem; border-r
     padding: 0.5rem 0.7rem; text-align: left; border-bottom: 1px solid var(--border-color);
     white-space: nowrap;
 }
-.preview-table th { position: sticky; top: 0; background: #14142a; color: var(--text-secondary); }
+.preview-table th { position: sticky; top: 0; background: #1b1c21; color: var(--text-secondary); }
 .preview-table td.flag { color: #fbbf24; white-space: normal; min-width: 260px; }
 .preview-table td.dnc { color: var(--color-error); font-weight: 700; }
 
@@ -781,7 +796,7 @@ body { align-items: flex-start; }
 .research-box {
     margin-top: 1rem;
     padding: 0.85rem 1rem;
-    border: 1px dashed rgba(129, 140, 248, 0.45);
+    border: 1px dashed rgba(242, 107, 58, 0.45);
     border-radius: 10px;
 }
 
@@ -837,6 +852,14 @@ textarea.text-input { resize: vertical; font-family: inherit; }
 
 /* Gem prompts */
 .gems-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 0.5rem 0 1rem; flex-wrap: wrap; }
+.gems-fav-count { margin-right: auto; color: var(--g9-yellow); }
+.gem-title { display: flex; align-items: flex-start; gap: 0.6rem; }
+.gem-star { flex-shrink: 0; margin-top: 0.05rem; width: 2rem; height: 2rem; border-radius: 50%; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 1.05rem;
+    background: transparent; border: 1px solid rgba(255,255,255,0.15); color: var(--text-muted); transition: var(--transition-smooth); }
+.gem-star:hover, .gem-star:focus-visible { color: var(--g9-yellow); border-color: var(--g9-yellow); }
+.gem-star[aria-pressed="true"] { color: var(--g9-yellow); border-color: rgba(251,191,60,0.6); background: rgba(251,191,60,0.12); }
+.gem-card.is-fav { border-color: rgba(251,191,60,0.45); }
 .gem-card { border-radius: 14px; padding: 1rem; margin-bottom: 1rem; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color, rgba(255,255,255,0.12)); }
 .gem-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.6rem; }
 .gem-head h3 { margin: 0 0 0.2rem; font-size: 1.05rem; }
@@ -941,3 +964,52 @@ textarea.text-input { resize: vertical; font-family: inherit; }
 }
 .smoke-reduced .smoke-cig, .smoke-reduced .smoke-note { transition: none; }
 .smoke-reduced .ember { animation: none; }
+
+/* Fervent Lot Cleaner */
+.fv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
+@media (max-width: 820px) { .fv-grid { grid-template-columns: 1fr; } }
+.fv-card { margin-bottom: 0; padding: 1rem 1.1rem; border-radius: 14px; background: rgba(0, 0, 0, 0.18); border: 1px solid var(--border-color); }
+.fv-card .params-header { margin-bottom: 0.4rem; }
+.fv-card > p.muted { display: block; margin: 0 0 0.75rem; line-height: 1.45; }
+.fv-drop { border: 1.5px dashed var(--border-color); border-radius: 12px; padding: 1.4rem; text-align: center; cursor: pointer;
+    color: var(--text-secondary); background: rgba(0, 0, 0, 0.2); transition: var(--transition-smooth); font-size: 0.9rem; }
+.fv-drop strong { color: var(--text-primary); }
+.fv-drop:hover, .fv-drop:focus-visible, .fv-drop.drag { border-color: var(--color-primary); color: var(--text-primary); background: rgba(232, 24, 47, 0.06); outline: none; }
+.fv-file-row { margin-top: 0.6rem; font-size: 0.88rem; }
+.fv-small { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.45rem; }
+.fv-ok { color: var(--color-success); }
+.fv-err { color: var(--color-error); }
+.fv-regions-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 0.8rem 0 0.45rem; font-size: 0.85rem; }
+.fv-allreg { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.85rem; }
+.fv-region-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.fv-region-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.28rem 0.65rem; border-radius: 999px; cursor: pointer;
+    font-size: 0.8rem; border: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.03); transition: var(--transition-smooth); }
+.fv-region-chip:hover { border-color: rgba(242, 107, 58, 0.6); }
+.fv-region-chip.on { border-color: var(--color-secondary); background: rgba(242, 107, 58, 0.14); }
+.fv-region-chip .fv-cnt { color: var(--text-muted); font-size: 0.72rem; }
+.fv-grid input[type="checkbox"], .fv-allreg input { accent-color: var(--color-primary); }
+.fv-small-btn { margin-top: 0.6rem; padding: 0.5rem 1rem; font-size: 0.85rem; }
+.fv-btns { display: flex; flex-direction: column; gap: 0.6rem; }
+.fv-btns .btn { width: 100%; }
+.fv-log { margin-top: 0.75rem; font-size: 0.8rem; color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; }
+#fv-summary { margin-top: 1.25rem; }
+.fv-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.fv-chip { padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.82rem; border: 1px solid var(--border-color); background: rgba(0, 0, 0, 0.25); }
+.fv-chip.new b { color: var(--color-success); }
+.fv-chip.dnc b { color: var(--color-error); }
+.fv-chip.out b { color: var(--g9-yellow); }
+.fv-deleted { margin-top: 1.25rem; padding: 1rem 1.1rem; border-radius: 14px; border: 1px solid rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.05); }
+.fv-deleted h3 { font-size: 1rem; color: #ff8a80; margin-bottom: 0.2rem; }
+.fv-del-filters { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.75rem 0; }
+.fv-del-filters input { flex: 2 1 220px; }
+.fv-del-filters select { flex: 1 1 180px; }
+.fv-del-filters .btn { padding: 0.55rem 1rem; font-size: 0.85rem; margin-left: auto; }
+.fv-deleted .table-scroll { margin-bottom: 0; max-height: 320px; }
+.fv-reason { color: #ffb4a8; }
+.fv-restore { padding: 0.3rem 0.8rem; border-radius: 8px; cursor: pointer; font-family: var(--font-main); font-size: 0.78rem; font-weight: 600;
+    color: var(--g9-yellow); background: rgba(251, 191, 60, 0.1); border: 1px solid rgba(251, 191, 60, 0.45); }
+.fv-restore:hover, .fv-restore:focus-visible { background: rgba(251, 191, 60, 0.22); }
+#fv-table-wrap { margin-top: 1.25rem; }
+.preview-table td.fv-rc-new { color: var(--color-success); }
+.preview-table td.fv-rc-dnc { color: var(--color-error); }
+.preview-table td.fv-rc-out { color: var(--g9-yellow); }
