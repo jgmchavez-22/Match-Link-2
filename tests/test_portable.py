@@ -19,6 +19,9 @@ def test_page_has_g9_logo_favicon_and_colors():
     html = c.get("/").text
     assert 'src="static/img/g9-logo-reversed.png" alt="G9 Outsourcing"' in html
     assert 'href="static/img/g9-favicon.png"' in html
+    # the G9 logo opens the G9 site; the MatchLink 2 wordmark opens the repo
+    assert '<a class="brand-link" href="https://g9outsourcing.com/"' in html
+    assert 'href="https://github.com/jgmchavez-22/Match-Link-2"' in html
     for name in ("g9-logo.png", "g9-logo-reversed.png", "g9-favicon.png"):
         r = c.get(f"/static/img/{name}")
         assert r.status_code == 200 and r.content[:8] == b"\x89PNG\r\n\x1a\n"

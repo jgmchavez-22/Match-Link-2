@@ -1,0 +1,6 @@
+intern
+student
+assistant
+retired
+trainee
+receptionist

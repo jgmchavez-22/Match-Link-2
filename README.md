@@ -4,6 +4,12 @@
 
 MatchLink 2 builds on [Match-Link](https://github.com/jgmchavez-22/Match-Link) and keeps every original feature. It also includes [EOC-Break-FRVNT](https://github.com/jgmchavez-22/EOC-Break-FRVNT) as the **EOC Break** mode and [contact-lot-cleaner](https://github.com/jgmchavez-22/contact-lot-cleaner) as the **Fervent Lot Cleaner** mode. It adds the formatting steps from the G9 data-cleaning workflow proposal (Part A: UPDATING), so one lot comes out paste-ready for the masterlist and for the Part B database.
 
+## Download
+
+**[Download MatchLink2.exe](https://github.com/jgmchavez-22/Match-Link-2/releases/latest/download/MatchLink2.exe)** (Windows, portable, no install or Python needed). Double-click it and MatchLink 2 opens in your browser. Windows SmartScreen may warn the first time because the exe is not signed: choose **More info → Run anyway**. All versions are on the [Releases page](https://github.com/jgmchavez-22/Match-Link-2/releases). See [Portable exe](#portable-exe-no-python-needed) for details.
+
+To try every tab with fictional data, follow the [demo guide](samples/demo/DEMO_GUIDE.md).
+
 ---
 
 ## What it does
@@ -243,9 +249,11 @@ To build it, double-click `build_exe.bat` (or run `python -m PyInstaller matchli
 
 ### G9 look
 
-The page uses the G9 Outsourcing colors (red `#e8182f`, orange `#f26b3a`, yellow `#fbbf3c`, from the G9 logo and slides) and shows the G9 logo in the header, the browser tab and the exe icon. The colors are CSS variables at the top of `static/style.css`; the logo files are in `static/img/` (`g9-logo.png` is the original, `g9-logo-reversed.png` has white lettering for the dark page).
+The page uses the G9 Outsourcing colors (red `#e8182f`, orange `#f26b3a`, yellow `#fbbf3c`, from the G9 logo and slides) and shows the G9 logo in the header, the browser tab and the exe icon. The colors are CSS variables at the top of `static/style.css`; the logo files are in `static/img/` (`g9-logo.png` is the original, `g9-logo-reversed.png` has white lettering for the dark page). In the header, the G9 logo links to [g9outsourcing.com](https://g9outsourcing.com/) and the **MatchLink 2** wordmark links to this repo; both open in a new tab.
 
 Try it with `samples/demo_lot_matchlink2.xlsx`. It is the G9 sample demo lot plus Employees, Annual Revenue and Industry columns and two extra test rows: a re-spelled company and a typo'd company. Its companies are fictional, so online research finds nothing for them; try research on a few real company names.
+
+For a full demo of every tab, use [`samples/demo/`](samples/demo/) and its [demo guide](samples/demo/DEMO_GUIDE.md). It includes a 22-row formatter lot that exercises each AI Checklist, the Job Title Screener lists, a UK lot for the Fervent Lot Cleaner, and a raw Incall drop for Auto-Unzip (three folders of zips, a duplicate zip, a corrupt zip and a DNC list). All of it is fictional, and `make_demo_data.py` rebuilds it.
 
 The UI has six tabs:
 - **All-in-One Formatter** (default), with the AI Checklists options
@@ -357,6 +365,7 @@ matchlink-2/
 │   ├── test_fervent.py     # Fervent Lot Cleaner + Gem favorites (runs js/fervent_engine.test.js with Node)
 │   └── js/                 # Node checks for the browser-side engine
 ├── samples/                # demo_lot_matchlink2.xlsx, List FRVNT Wave 1 (demo).xlsx
+│   └── demo/               # DEMO_GUIDE.md + fictional demo files for every tab (make_demo_data.py rebuilds them)
 ├── portable.py / matchlink2.spec / build_exe.bat / g9.ico  # portable MatchLink2.exe
 └── run.bat / run.sh / Dockerfile / docker-compose.yml
 ```
