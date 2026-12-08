@@ -1,0 +1,506 @@
+"""
+MatchLink 2 API — all-in-one formatter.
+
+Keeps every original Match-Link endpoint (/api/parse-headers, /api/template,
+/api/download) working exactly as before, and adds:
+
+* /api/analyze  — headers, row count and auto-detected columns
+* /api/format   — company name standardization, Company ID assignment,
+                  employee size + turnover banding, contact hygiene, review
+                  flags, edit log and company registry, plus the original
+                  Cleaned Name / LEFT 25/15/10 helper columns.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import math
+import time
+import uuid
+import zipfile
+from collections import OrderedDict
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+from matchlink import (
+    FormatOptions,
+    detect_columns,
+    get_column_letter,
+    run_pipeline,
+)
+from matchlink import __version__ as ML_VERSION
+from matchlink.ids import load_registry_rows
+from matchlink.names import clean_company_name, standardize_legal_suffixes
+
+__all__ = [
+    "BoundedResultStore",
+    "app",
+    "clean_company_name",
+    "get_column_letter",
+    "get_file_type",
+    "load_dataframe",
+    "parse_headers",
+    "standardize_legal_suffixes",
+]
+
+app = FastAPI(
+    title="MatchLink 2 API",
+    version=ML_VERSION,
+    description=(
+        "All-in-one formatter: company name standardization, Company ID "
+        "assignment, employee size and turnover banding, contact hygiene, and "
+        "Excel lookup helper columns."
+    ),
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class BoundedResultStore:
+    """Thread-safe bounded in-memory store with TTL to prevent memory exhaustion."""
+
+    def __init__(self, max_items: int = 100, ttl_seconds: int = 1800) -> None:
+        self.max_items = max_items
+        self.ttl_seconds = ttl_seconds
+        self._store: OrderedDict[str, dict[str, Any]] = OrderedDict()
+
+    def _evict_expired(self) -> None:
+        now = time.time()
+        expired = [
+            k
+            for k, v in self._store.items()
+            if now - v.get("created_at", 0) > self.ttl_seconds
+        ]
+        for k in expired:
+            self._store.pop(k, None)
+
+    def set(self, key: str, data: bytes, fmt: str) -> None:
+        self._evict_expired()
+        if len(self._store) >= self.max_items:
+            self._store.popitem(last=False)
+        self._store[key] = {
+            "data": data,
+            "format": fmt,
+            "created_at": time.time(),
+        }
+
+    def pop(self, key: str) -> dict[str, Any] | None:
+        self._evict_expired()
+        return self._store.pop(key, None)
+
+    def __contains__(self, key: str) -> bool:
+        self._evict_expired()
+        return key in self._store
+
+
+results_store = BoundedResultStore(max_items=100, ttl_seconds=1800)
+
+
+# ---------------------------------------------------------------------------
+# File loading (original behaviour)
+# ---------------------------------------------------------------------------
+
+
+def get_file_type(file_name: str | None, content_type: str = "") -> str:
+    file_name = (file_name or "").lower()
+    content_type = (content_type or "").lower()
+
+    ext = file_name.split(".")[-1] if "." in file_name else ""
+    if ext == "csv" or "csv" in content_type:
+        return "csv"
+    elif ext in ["xlsx", "xls"] or "sheet" in content_type or "excel" in content_type:
+        return "excel"
+    elif (
+        ext == "txt"
+        or "text" in content_type
+        or "plain" in content_type
+        or file_name == "blob"
+    ):
+        return "text"
+    return "text"
+
+
+def parse_headers(
+    file_bytes: bytes, file_name: str | None, content_type: str = ""
+) -> list[str]:
+    ftype = get_file_type(file_name, content_type)
+    if ftype == "csv":
+        df = pd.read_csv(io.BytesIO(file_bytes), nrows=2)
+    elif ftype == "excel":
+        df = pd.read_excel(io.BytesIO(file_bytes), nrows=2)
+    elif ftype == "text":
+        df = pd.DataFrame(columns=["Company Name"])
+    else:
+        raise ValueError("Unsupported file format. Please upload CSV, Excel, or TXT.")
+    return [str(col) for col in df.columns]
+
+
+def load_dataframe(
+    file_bytes: bytes, file_name: str | None, content_type: str = ""
+) -> pd.DataFrame:
+    ftype = get_file_type(file_name, content_type)
+    if ftype == "csv":
+        return pd.read_csv(io.BytesIO(file_bytes))
+    elif ftype == "excel":
+        return pd.read_excel(io.BytesIO(file_bytes))
+    elif ftype == "text":
+        text = file_bytes.decode("utf-8", errors="ignore")
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        return pd.DataFrame({"Company Name": lines})
+    else:
+        raise ValueError("Unsupported file format. Please upload CSV, Excel, or TXT.")
+
+
+def load_dataframe_as_text(
+    file_bytes: bytes, file_name: str | None, content_type: str = ""
+) -> pd.DataFrame:
+    """MatchLink 2 loader: read every cell as text so phone numbers and IDs are
+    never turned into floats / scientific notation."""
+    ftype = get_file_type(file_name, content_type)
+    if ftype == "csv":
+        return pd.read_csv(io.BytesIO(file_bytes), dtype=str, keep_default_na=False)
+    if ftype == "excel":
+        return pd.read_excel(io.BytesIO(file_bytes), dtype=str, keep_default_na=False)
+    return load_dataframe(file_bytes, file_name, content_type)
+
+
+def _autosize(worksheet: Any, sample_rows: int = 300) -> None:
+    for col in worksheet.iter_cols(max_row=min(worksheet.max_row, sample_rows)):
+        max_len = max(len(str(c.value or "")) for c in col)
+        worksheet.column_dimensions[col[0].column_letter].width = min(
+            max(max_len + 3, 10), 60
+        )
+
+
+# ---------------------------------------------------------------------------
+# Original endpoints
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/parse-headers")
+async def api_parse_headers(file: UploadFile = File(...)) -> dict[str, list[str]]:
+    try:
+        content = await file.read()
+        headers = parse_headers(content, file.filename, file.content_type or "")
+        return {"headers": headers}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Error parsing headers: {str(e)}")
+
+
+@app.post("/api/template")
+async def api_template(
+    file: UploadFile = File(...),
+    company_col: str = Form(...),
+    export_format: str = Form("excel"),
+    deduplicate: bool = Form(True),
+) -> dict[str, Any]:
+    """Original Match-Link templater, unchanged output."""
+    try:
+        content = await file.read()
+        df = load_dataframe(content, file.filename, file.content_type or "")
+
+        if company_col not in df.columns:
+            if "Company Name" in df.columns:
+                company_col = "Company Name"
+            else:
+                available = list(df.columns)
+                raise ValueError(
+                    f"Column '{company_col}' not found in file. Available: {available}"
+                )
+
+        if deduplicate:
+            df = df.drop_duplicates().reset_index(drop=True)
+        else:
+            df = df.reset_index(drop=True)
+
+        cleaned_col_name = "Cleaned Name (exact match, no spaces/chars)"
+        df[cleaned_col_name] = df[company_col].apply(clean_company_name)
+
+        cleaned_col_idx = list(df.columns).index(cleaned_col_name) + 1
+        col_letter = get_column_letter(cleaned_col_idx)
+
+        df["by Left 25 Characters"] = [
+            f"=LEFT({col_letter}{i}, 25)" for i in range(2, len(df) + 2)
+        ]
+        df["by Left 15 Characters"] = [
+            f"=LEFT({col_letter}{i}, 15)" for i in range(2, len(df) + 2)
+        ]
+        df["by Left 10 Characters"] = [
+            f"=LEFT({col_letter}{i}, 10)" for i in range(2, len(df) + 2)
+        ]
+
+        download_id = str(uuid.uuid4())
+
+        if export_format == "csv":
+            csv_buffer = io.StringIO()
+            df.to_csv(csv_buffer, index=False)
+            results_store.set(download_id, csv_buffer.getvalue().encode("utf-8"), "csv")
+        else:
+            output = io.BytesIO()
+            with pd.ExcelWriter(output, engine="openpyxl") as writer:
+                df.to_excel(writer, sheet_name="Templated List", index=False)
+                _autosize(writer.book["Templated List"])
+            output.seek(0)
+            results_store.set(download_id, output.getvalue(), "excel")
+
+        return {"download_id": download_id, "total_records": len(df)}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Templating failed: {str(e)}")
+
+
+# ---------------------------------------------------------------------------
+# MatchLink 2 endpoints
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/health")
+async def api_health() -> dict[str, str]:
+    return {"status": "ok", "version": ML_VERSION}
+
+
+@app.post("/api/analyze")
+async def api_analyze(file: UploadFile = File(...)) -> dict[str, Any]:
+    try:
+        content = await file.read()
+        df = load_dataframe_as_text(content, file.filename, file.content_type or "")
+        headers = [str(c) for c in df.columns]
+        return {
+            "headers": headers,
+            "rows": len(df),
+            "detected": detect_columns(headers),
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Error reading file: {str(e)}")
+
+
+def _read_registry(content: bytes, filename: str | None) -> list[tuple[str, str]]:
+    ftype = get_file_type(filename)
+    if ftype == "excel":
+        sheets = pd.read_excel(io.BytesIO(content), sheet_name=None, dtype=str)
+        df = sheets.get("Company Registry", next(iter(sheets.values())))
+    elif ftype == "csv":
+        df = pd.read_csv(io.BytesIO(content), dtype=str)
+    else:
+        raise ValueError("Company registry must be CSV or Excel.")
+    headers = [str(c) for c in df.columns]
+    id_col = (
+        "Company ID"
+        if "Company ID" in headers
+        else detect_columns(headers)["company_id"]
+    )
+    name_col = (
+        "Standardized Company Name"
+        if "Standardized Company Name" in headers
+        else detect_columns(headers)["company"]
+    )
+    if not id_col or not name_col:
+        raise ValueError(
+            "Company registry needs a 'Company ID' column and a company name column."
+        )
+    return load_registry_rows(df.to_dict("records"), id_col, name_col)
+
+
+def _blank(v: str | None) -> str | None:
+    return v if v and v.strip() else None
+
+
+def _json_safe(v: Any) -> Any:
+    if isinstance(v, float) and math.isnan(v):
+        return ""
+    return v
+
+
+@app.post("/api/format")
+async def api_format(
+    file: UploadFile = File(...),
+    company_col: str = Form(...),
+    country_col: str = Form(""),
+    employee_col: str = Form(""),
+    turnover_col: str = Form(""),
+    company_id_col: str = Form(""),
+    export_format: str = Form("excel"),
+    deduplicate: bool = Form(True),
+    clean_contacts: bool = Form(True),
+    flag_contact_dupes: bool = Form(True),
+    flag_dnc: bool = Form(True),
+    fuzzy_threshold: int = Form(92),
+    auto_merge_fuzzy: bool = Form(False),
+    id_prefix: str = Form("CMP"),
+    revenue_unit: str = Form("units"),
+    uppercase_names: bool = Form(True),
+    mask_log: bool = Form(True),
+    registry_file: UploadFile | None = File(None),
+) -> dict[str, Any]:
+    try:
+        content = await file.read()
+        df = load_dataframe_as_text(content, file.filename, file.content_type or "")
+        if company_col not in df.columns and "Company Name" in df.columns:
+            company_col = "Company Name"
+
+        registry_pairs: list[tuple[str, str]] = []
+        if registry_file is not None and registry_file.filename:
+            reg_bytes = await registry_file.read()
+            if reg_bytes:
+                registry_pairs = _read_registry(reg_bytes, registry_file.filename)
+
+        opts = FormatOptions(
+            company_col=company_col,
+            country_col=_blank(country_col),
+            employee_col=_blank(employee_col),
+            turnover_col=_blank(turnover_col),
+            company_id_col=_blank(company_id_col),
+            deduplicate=deduplicate,
+            clean_contacts=clean_contacts,
+            flag_contact_dupes=flag_contact_dupes,
+            flag_dnc=flag_dnc,
+            fuzzy_threshold=max(0, min(100, int(fuzzy_threshold))),
+            auto_merge_fuzzy=auto_merge_fuzzy,
+            id_prefix=id_prefix or "CMP",
+            revenue_unit=revenue_unit
+            if revenue_unit in ("units", "thousands", "millions")
+            else "units",
+            uppercase_names=uppercase_names,
+            mask_log=mask_log,
+        )
+        result = run_pipeline(df, opts, registry_pairs)
+
+        data = result.data
+        review_cols = [
+            c
+            for c in [
+                company_col,
+                "Company ID" if "Company ID" in data.columns else opts.company_id_col,
+                "Standardized Company Name",
+                "Duplicate Of",
+                "DNC Flag",
+                "Review Flags",
+            ]
+            if c and c in data.columns
+        ]
+        review = data.loc[data["Review Flags"] != "", review_cols].copy()
+        review.insert(0, "Row", review.index + 2)
+
+        summary_df = pd.DataFrame(
+            [
+                {"Metric": k, "Value": json.dumps(v) if isinstance(v, list) else v}
+                for k, v in result.summary.items()
+            ]
+            + [
+                {"Metric": f"column: {k}", "Value": json.dumps(v)}
+                for k, v in result.columns_used.items()
+            ]
+        )
+
+        download_id = str(uuid.uuid4())
+        if export_format == "csv":
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                for name, frame in [
+                    ("formatted_list.csv", data),
+                    ("review_queue.csv", review),
+                    ("company_registry.csv", result.registry),
+                    ("edit_log.csv", result.edit_log),
+                    ("summary.csv", summary_df),
+                ]:
+                    zf.writestr(name, frame.to_csv(index=False).encode("utf-8-sig"))
+            results_store.set(download_id, buf.getvalue(), "zip")
+        else:
+            output = io.BytesIO()
+            with pd.ExcelWriter(output, engine="openpyxl") as writer:
+                for sheet, frame in [
+                    ("Formatted List", data),
+                    ("Review Queue", review),
+                    ("Company Registry", result.registry),
+                    ("Edit Log", result.edit_log),
+                    ("Summary", summary_df),
+                ]:
+                    frame.to_excel(writer, sheet_name=sheet, index=False)
+                    ws = writer.book[sheet]
+                    ws.freeze_panes = "A2"
+                    _autosize(ws)
+            results_store.set(download_id, output.getvalue(), "excel2")
+
+        preview_cols = [
+            c
+            for c in [
+                company_col,
+                "Company ID" if "Company ID" in data.columns else opts.company_id_col,
+                "Standardized Company Name",
+                opts.employee_col,
+                "Employee Size (Std)",
+                opts.turnover_col,
+                "Turnover (Std)",
+                "Duplicate Of",
+                "DNC Flag",
+                "Review Flags",
+            ]
+            if c and c in data.columns
+        ]
+        preview_cols = list(dict.fromkeys(preview_cols))
+        preview = [
+            {c: _json_safe(row[c]) for c in preview_cols}
+            for _, row in data.head(25).iterrows()
+        ]
+
+        return {
+            "download_id": download_id,
+            "total_records": len(data),
+            "summary": result.summary,
+            "columns_used": result.columns_used,
+            "preview_columns": preview_cols,
+            "preview": preview,
+            "format": "csv" if export_format == "csv" else "excel",
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Formatting failed: {str(e)}")
+
+
+@app.get("/api/download/{download_id}")
+async def api_download(download_id: str) -> StreamingResponse:
+    stored = results_store.pop(download_id)
+    if not stored:
+        raise HTTPException(
+            status_code=404,
+            detail="File has expired or is invalid. Please run the templater again.",
+        )
+
+    file_bytes: bytes = stored["data"]
+    fmt: str = stored["format"]
+
+    if fmt == "csv":
+        media, fname = "text/csv", "templated_companies.csv"
+    elif fmt == "excel2":
+        media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        fname = "matchlink2_formatted.xlsx"
+    elif fmt == "zip":
+        media, fname = "application/zip", "matchlink2_output.zip"
+    else:
+        media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        fname = "templated_companies.xlsx"
+    return StreamingResponse(
+        io.BytesIO(file_bytes),
+        media_type=media,
+        headers={"Content-Disposition": f"attachment; filename={fname}"},
+    )
+
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/")
+async def read_root() -> FileResponse:
+    return FileResponse(str(STATIC_DIR / "index.html"))

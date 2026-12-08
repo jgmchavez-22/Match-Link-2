@@ -1,0 +1,11 @@
+version: "3.8"
+
+services:
+  matchlink-2:
+    build: .
+    container_name: matchlink-2-api
+    ports:
+      - "8002:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped

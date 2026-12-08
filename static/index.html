@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MatchLink 2 - All-in-One Formatter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+    <div class="glow-container">
+        <div class="glow-orb orb-1"></div>
+        <div class="glow-orb orb-2"></div>
+    </div>
+
+    <div class="app-container wide">
+        <header class="app-header animate-fade-in">
+            <div class="logo">
+                <i class="fa-solid fa-wand-magic-sparkles logo-icon"></i>
+                <span class="logo-text">Match<span>Link</span> <span class="version-pill">2</span></span>
+            </div>
+            <p class="tagline">All-in-one formatter: standardized company names, auto Company IDs, employee size &amp; turnover bands, plus the classic Cleaned Name / Left 25 / 15 / 10 helpers</p>
+        </header>
+
+        <main class="main-content">
+            <section id="step-input" class="glass-card animate-slide-up">
+                <!-- Mode -->
+                <div class="input-toggle-bar">
+                    <button class="toggle-btn active" id="mode-format" type="button">
+                        <i class="fa-solid fa-layer-group"></i> All-in-One Formatter
+                    </button>
+                    <button class="toggle-btn" id="mode-classic" type="button">
+                        <i class="fa-solid fa-scissors"></i> Classic Templater
+                    </button>
+                </div>
+                <p class="section-desc" id="mode-desc">Upload a lot (CSV/Excel) or paste company names. MatchLink 2 standardizes names, assigns Company IDs, bands employee size and turnover to the locked brackets, cleans contacts, and flags anything unclear for human review.</p>
+
+                <!-- Input -->
+                <div class="input-toggle-bar small">
+                    <button class="toggle-btn active" id="toggle-file" type="button">
+                        <i class="fa-solid fa-file-arrow-up"></i> File Upload
+                    </button>
+                    <button class="toggle-btn" id="toggle-text" type="button">
+                        <i class="fa-solid fa-align-left"></i> Paste Text
+                    </button>
+                </div>
+
+                <div class="upload-zone" id="zone-file">
+                    <input type="file" id="input-file-element" accept=".csv, .xlsx, .xls, .txt" hidden>
+                    <div class="zone-content">
+                        <div class="icon-wrapper">
+                            <i class="fa-solid fa-file-excel icon-main"></i>
+                            <i class="fa-solid fa-check icon-check"></i>
+                        </div>
+                        <h3>Upload Spreadsheet</h3>
+                        <p class="upload-hint">Drag &amp; drop or <span>browse</span></p>
+                        <p class="file-info" id="info-file">No file selected (Supports CSV, XLSX, XLS, TXT)</p>
+                    </div>
+                </div>
+
+                <div class="text-input-zone hidden" id="zone-text">
+                    <textarea id="txt-area" placeholder="Enter company names here, one per line...&#10;Example:&#10;Apex Cyber Solutions Pte. Ltd.&#10;Tesla, Inc.&#10;Microsoft Corporation"></textarea>
+                </div>
+
+                <!-- Column mapping -->
+                <div class="config-box hidden" id="config-box">
+                    <div class="params-header">
+                        <i class="fa-solid fa-table-columns text-indigo"></i>
+                        <h3>Column Mapping <span class="muted" id="rows-info"></span></h3>
+                    </div>
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label for="select-company-col">Company Name <span class="required">*</span></label>
+                            <div class="select-wrapper"><select id="select-company-col"></select></div>
+                        </div>
+                        <div class="form-group format-only">
+                            <label for="select-country-col">Country <span class="muted">(resolves "Private Limited")</span></label>
+                            <div class="select-wrapper"><select id="select-country-col"></select></div>
+                        </div>
+                        <div class="form-group format-only">
+                            <label for="select-employee-col">Employee Size</label>
+                            <div class="select-wrapper"><select id="select-employee-col"></select></div>
+                        </div>
+                        <div class="form-group format-only">
+                            <label for="select-turnover-col">Turnover / Annual Revenue</label>
+                            <div class="select-wrapper"><select id="select-turnover-col"></select></div>
+                        </div>
+                        <div class="form-group format-only">
+                            <label for="select-id-col">Existing Company ID <span class="muted">(kept; blanks filled)</span></label>
+                            <div class="select-wrapper"><select id="select-id-col"></select></div>
+                        </div>
+                        <div class="form-group format-only">
+                            <label for="select-revenue-unit">Bare revenue numbers are in</label>
+                            <div class="select-wrapper">
+                                <select id="select-revenue-unit">
+                                    <option value="units">USD (as written)</option>
+                                    <option value="thousands">USD thousands (e.g. ZoomInfo 000s)</option>
+                                    <option value="millions">USD millions</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="slider-desc format-only" id="detect-info"></p>
+                </div>
+
+                <!-- Options -->
+                <div class="config-box">
+                    <div class="params-header">
+                        <i class="fa-solid fa-sliders text-indigo"></i>
+                        <h3>Processing Options</h3>
+                    </div>
+                    <div class="grid-2">
+                        <label class="checkbox-label"><input type="checkbox" id="chk-dedup" checked><span>Remove exact duplicate rows</span></label>
+                        <label class="checkbox-label format-only"><input type="checkbox" id="chk-clean" checked><span>Clean junk, phones, emails, LinkedIn</span></label>
+                        <label class="checkbox-label format-only"><input type="checkbox" id="chk-dupes" checked><span>Flag contact duplicates</span></label>
+                        <label class="checkbox-label format-only"><input type="checkbox" id="chk-dnc" checked><span>Flag DNC markers</span></label>
+                        <label class="checkbox-label format-only"><input type="checkbox" id="chk-upper" checked><span>UPPERCASE standardized names</span></label>
+                        <label class="checkbox-label format-only"><input type="checkbox" id="chk-mask" checked><span>Mask phones/emails in Edit Log</span></label>
+                        <label class="checkbox-label format-only"><input type="checkbox" id="chk-merge"><span>Auto-merge near matches <span class="muted">(off = flag only)</span></span></label>
+                    </div>
+                    <div class="grid-2 format-only" style="margin-top: 1rem;">
+                        <div class="form-group">
+                            <label for="input-prefix">Company ID prefix</label>
+                            <input type="text" id="input-prefix" class="text-input" value="CMP" maxlength="24">
+                            <p class="slider-desc">New IDs look like <code id="id-example">CMP_0000001</code></p>
+                        </div>
+                        <div class="form-group">
+                            <label for="input-fuzzy">Near-match threshold: <strong id="fuzzy-val">92</strong></label>
+                            <input type="range" id="input-fuzzy" min="0" max="100" value="92">
+                            <p class="slider-desc">0 turns near-match detection off.</p>
+                        </div>
+                    </div>
+                    <div class="form-group format-only" style="margin-top: 0.5rem;">
+                        <label for="input-registry">Company Registry <span class="muted">(optional: last run's workbook or registry CSV keeps IDs stable across lots)</span></label>
+                        <input type="file" id="input-registry" accept=".csv, .xlsx, .xls" class="text-input">
+                    </div>
+                </div>
+
+                <div class="format-box">
+                    <div class="params-header">
+                        <i class="fa-solid fa-file-export text-indigo"></i>
+                        <h3>Output Format</h3>
+                    </div>
+                    <div class="radio-toggle-bar">
+                        <label class="radio-label">
+                            <input type="radio" name="export-format" value="excel" checked>
+                            <span>Excel Workbook (.xlsx)</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="export-format" value="csv">
+                            <span id="csv-label">CSV bundle (.zip)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="action-footer">
+                    <button id="btn-generate" class="btn btn-primary" disabled>
+                        <span id="btn-generate-label">Format Lot</span>
+                        <i class="fa-solid fa-bolt"></i>
+                    </button>
+                </div>
+            </section>
+
+            <section id="step-loading" class="glass-card hidden text-center">
+                <div class="processing-wrapper">
+                    <div class="spinner-container">
+                        <svg class="spinner" viewBox="0 0 50 50">
+                            <circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="5"></circle>
+                        </svg>
+                    </div>
+                    <h2>Formatting...</h2>
+                    <p class="processing-sub">Standardizing names, assigning Company IDs, banding size &amp; turnover, and building helper columns.</p>
+                </div>
+            </section>
+
+            <section id="step-results" class="glass-card hidden">
+                <div class="card-header text-center">
+                    <div class="success-badge"><i class="fa-solid fa-circle-check"></i></div>
+                    <h2 id="results-title">Formatting Complete!</h2>
+                    <p class="section-desc" id="results-desc"></p>
+                </div>
+
+                <div class="metrics-grid" id="metrics-grid"></div>
+                <div class="preview-wrap hidden" id="preview-wrap">
+                    <h3 class="preview-title">Preview (first 25 rows)</h3>
+                    <div class="table-scroll"><table class="preview-table" id="preview-table"></table></div>
+                </div>
+
+                <div class="action-footer justify-center">
+                    <button id="btn-restart" class="btn btn-secondary">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>Start Over</span>
+                    </button>
+                    <button id="btn-download" class="btn btn-success">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>Download Results</span>
+                    </button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="static/app.js"></script>
+</body>
+</html>

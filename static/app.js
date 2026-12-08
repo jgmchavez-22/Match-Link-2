@@ -1,0 +1,359 @@
+// MatchLink 2 — All-in-One Formatter UI
+
+const $ = (id) => document.getElementById(id);
+
+const el = {
+    inputSection: $('step-input'),
+    loadingSection: $('step-loading'),
+    resultsSection: $('step-results'),
+    modeFormat: $('mode-format'),
+    modeClassic: $('mode-classic'),
+    modeDesc: $('mode-desc'),
+    toggleFile: $('toggle-file'),
+    toggleText: $('toggle-text'),
+    zoneFile: $('zone-file'),
+    zoneText: $('zone-text'),
+    inputFile: $('input-file-element'),
+    infoFile: $('info-file'),
+    txtArea: $('txt-area'),
+    configBox: $('config-box'),
+    rowsInfo: $('rows-info'),
+    detectInfo: $('detect-info'),
+    selCompany: $('select-company-col'),
+    selCountry: $('select-country-col'),
+    selEmployee: $('select-employee-col'),
+    selTurnover: $('select-turnover-col'),
+    selId: $('select-id-col'),
+    selRevenueUnit: $('select-revenue-unit'),
+    chkDedup: $('chk-dedup'),
+    chkClean: $('chk-clean'),
+    chkDupes: $('chk-dupes'),
+    chkDnc: $('chk-dnc'),
+    chkUpper: $('chk-upper'),
+    chkMask: $('chk-mask'),
+    chkMerge: $('chk-merge'),
+    inputPrefix: $('input-prefix'),
+    idExample: $('id-example'),
+    inputFuzzy: $('input-fuzzy'),
+    fuzzyVal: $('fuzzy-val'),
+    inputRegistry: $('input-registry'),
+    csvLabel: $('csv-label'),
+    btnGenerate: $('btn-generate'),
+    btnGenerateLabel: $('btn-generate-label'),
+    btnRestart: $('btn-restart'),
+    btnDownload: $('btn-download'),
+    resultsTitle: $('results-title'),
+    resultsDesc: $('results-desc'),
+    metricsGrid: $('metrics-grid'),
+    previewWrap: $('preview-wrap'),
+    previewTable: $('preview-table'),
+};
+
+const state = {
+    mode: 'format', // 'format' | 'classic'
+    inputMode: 'file', // 'file' | 'text'
+    file: null,
+    headers: [],
+    downloadId: null,
+};
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[c]));
+
+document.addEventListener('DOMContentLoaded', () => {
+    setupDragAndDrop();
+    setupListeners();
+    applyMode();
+});
+
+// ---------------------------------------------------------------- modes --
+
+function applyMode() {
+    const fmt = state.mode === 'format';
+    el.modeFormat.classList.toggle('active', fmt);
+    el.modeClassic.classList.toggle('active', !fmt);
+    document.querySelectorAll('.format-only').forEach((n) => n.classList.toggle('hidden', !fmt));
+    el.modeDesc.textContent = fmt
+        ? 'Upload a lot (CSV/Excel) or paste company names. MatchLink 2 standardizes names, assigns Company IDs, bands employee size and turnover to the locked brackets, cleans contacts, and flags anything unclear for human review.'
+        : 'Original Match-Link templater: appends Cleaned Name (exact match, no spaces/chars) and Left 25 / 15 / 10 formula columns. Output is identical to Match-Link v1.';
+    el.btnGenerateLabel.textContent = fmt ? 'Format Lot' : 'Generate Template';
+    el.csvLabel.textContent = fmt ? 'CSV bundle (.zip)' : 'CSV Dataset (.csv)';
+}
+
+// ----------------------------------------------------------- file input --
+
+function setupDragAndDrop() {
+    const zone = el.zoneFile;
+    zone.addEventListener('click', () => el.inputFile.click());
+    el.inputFile.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleFileSelect(e.target.files[0]);
+    });
+    ['dragenter', 'dragover'].forEach((ev) => zone.addEventListener(ev, (e) => {
+        e.preventDefault(); e.stopPropagation(); zone.classList.add('border-color-active');
+    }));
+    ['dragleave', 'drop'].forEach((ev) => zone.addEventListener(ev, (e) => {
+        e.preventDefault(); e.stopPropagation(); zone.classList.remove('border-color-active');
+    }));
+    zone.addEventListener('drop', (e) => {
+        if (e.dataTransfer.files.length > 0) handleFileSelect(e.dataTransfer.files[0]);
+    });
+}
+
+function formatBytes(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024, sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+async function handleFileSelect(file) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (!['csv', 'xlsx', 'xls', 'txt'].includes(ext)) {
+        alert('Please upload a spreadsheet (Excel/CSV) or plain text (TXT) file.');
+        return;
+    }
+    state.file = file;
+    el.zoneFile.classList.add('active');
+    el.infoFile.textContent = `${file.name} (${formatBytes(file.size)})`;
+    if (ext === 'txt') {
+        el.configBox.classList.add('hidden');
+        state.headers = [];
+        el.btnGenerate.disabled = false;
+        return;
+    }
+    await analyzeFile(file);
+}
+
+async function analyzeFile(file) {
+    try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/analyze', { method: 'POST', body: fd });
+        if (!res.ok) throw new Error((await res.json()).detail || 'Failed to read file.');
+        const data = await res.json();
+        state.headers = data.headers;
+        populateSelectors(data.headers, data.detected);
+        el.rowsInfo.textContent = `· ${data.rows.toLocaleString()} rows`;
+        const d = data.detected;
+        const bits = [];
+        if (d.phones.length) bits.push(`phones: ${d.phones.join(', ')}`);
+        if (d.emails.length) bits.push(`emails: ${d.emails.join(', ')}`);
+        if (d.linkedin.length) bits.push(`LinkedIn: ${d.linkedin.join(', ')}`);
+        if (d.job_title) bits.push(`job title (locked, never edited): ${d.job_title}`);
+        el.detectInfo.textContent = bits.length ? `Auto-detected ${bits.join(' · ')}` : '';
+        el.configBox.classList.remove('hidden');
+        el.btnGenerate.disabled = false;
+    } catch (e) {
+        alert(`Error reading file: ${e.message}`);
+        resetFileInput();
+    }
+}
+
+function fillSelect(select, headers, value, optional) {
+    select.innerHTML = (optional ? '<option value="">— none —</option>' : '<option value="">-- Select Column --</option>')
+        + headers.map((h) => `<option value="${esc(h)}">${esc(h)}</option>`).join('');
+    if (value) select.value = value;
+}
+
+function populateSelectors(headers, det) {
+    fillSelect(el.selCompany, headers, det.company, false);
+    fillSelect(el.selCountry, headers, det.country, true);
+    fillSelect(el.selEmployee, headers, det.employee_size, true);
+    fillSelect(el.selTurnover, headers, det.turnover, true);
+    fillSelect(el.selId, headers, det.company_id, true);
+}
+
+function resetFileInput() {
+    state.file = null;
+    state.headers = [];
+    el.inputFile.value = '';
+    el.zoneFile.classList.remove('active');
+    el.infoFile.textContent = 'No file selected (Supports CSV, XLSX, XLS, TXT)';
+    el.configBox.classList.add('hidden');
+    el.btnGenerate.disabled = true;
+}
+
+function handleTextAreaInput() {
+    if (state.inputMode !== 'text') return;
+    const text = el.txtArea.value.trim();
+    if (text) {
+        const blob = new Blob([text], { type: 'text/plain' });
+        state.file = new File([blob], 'pasted_companies.txt', { type: 'text/plain' });
+        state.headers = [];
+        el.btnGenerate.disabled = false;
+    } else {
+        state.file = null;
+        el.btnGenerate.disabled = true;
+    }
+}
+
+// ------------------------------------------------------------ listeners --
+
+function setupListeners() {
+    el.modeFormat.addEventListener('click', () => { state.mode = 'format'; applyMode(); });
+    el.modeClassic.addEventListener('click', () => { state.mode = 'classic'; applyMode(); });
+
+    el.toggleFile.addEventListener('click', () => {
+        state.inputMode = 'file';
+        el.toggleFile.classList.add('active');
+        el.toggleText.classList.remove('active');
+        el.zoneFile.classList.remove('hidden');
+        el.zoneText.classList.add('hidden');
+        resetFileInput();
+    });
+    el.toggleText.addEventListener('click', () => {
+        state.inputMode = 'text';
+        el.toggleText.classList.add('active');
+        el.toggleFile.classList.remove('active');
+        el.zoneText.classList.remove('hidden');
+        el.zoneFile.classList.add('hidden');
+        el.configBox.classList.add('hidden');
+        handleTextAreaInput();
+    });
+    el.txtArea.addEventListener('input', handleTextAreaInput);
+
+    el.inputFuzzy.addEventListener('input', () => { el.fuzzyVal.textContent = el.inputFuzzy.value; });
+    el.inputPrefix.addEventListener('input', () => {
+        const p = (el.inputPrefix.value.trim() || 'CMP').toUpperCase();
+        el.idExample.textContent = `${p}_0000001`;
+    });
+
+    el.btnGenerate.addEventListener('click', run);
+    el.btnDownload.addEventListener('click', () => {
+        if (state.downloadId) window.open(`/api/download/${state.downloadId}`, '_blank');
+    });
+    el.btnRestart.addEventListener('click', restart);
+}
+
+// ------------------------------------------------------------------ run --
+
+async function run() {
+    let companyCol = 'Company Name';
+    if (state.inputMode === 'file' && state.headers.length > 0) {
+        companyCol = el.selCompany.value;
+        if (!companyCol) { alert('Please select the column containing company names.'); return; }
+    }
+    const format = document.querySelector('input[name="export-format"]:checked').value;
+
+    el.inputSection.classList.add('hidden');
+    el.loadingSection.classList.remove('hidden');
+
+    try {
+        const fd = new FormData();
+        fd.append('file', state.file);
+        fd.append('company_col', companyCol);
+        fd.append('export_format', format);
+        fd.append('deduplicate', el.chkDedup.checked);
+
+        let url = '/api/template';
+        if (state.mode === 'format') {
+            url = '/api/format';
+            const hasCols = state.headers.length > 0;
+            fd.append('country_col', hasCols ? el.selCountry.value : '');
+            fd.append('employee_col', hasCols ? el.selEmployee.value : '');
+            fd.append('turnover_col', hasCols ? el.selTurnover.value : '');
+            fd.append('company_id_col', hasCols ? el.selId.value : '');
+            fd.append('revenue_unit', el.selRevenueUnit.value);
+            fd.append('clean_contacts', el.chkClean.checked);
+            fd.append('flag_contact_dupes', el.chkDupes.checked);
+            fd.append('flag_dnc', el.chkDnc.checked);
+            fd.append('uppercase_names', el.chkUpper.checked);
+            fd.append('mask_log', el.chkMask.checked);
+            fd.append('auto_merge_fuzzy', el.chkMerge.checked);
+            fd.append('fuzzy_threshold', el.inputFuzzy.value);
+            fd.append('id_prefix', el.inputPrefix.value.trim() || 'CMP');
+            if (el.inputRegistry.files.length > 0) fd.append('registry_file', el.inputRegistry.files[0]);
+        }
+
+        const res = await fetch(url, { method: 'POST', body: fd });
+        if (!res.ok) throw new Error((await res.json()).detail || 'Processing failed.');
+        const data = await res.json();
+        state.downloadId = data.download_id;
+        showResults(data, format);
+    } catch (e) {
+        alert(`Error: ${e.message}`);
+        el.loadingSection.classList.add('hidden');
+        el.inputSection.classList.remove('hidden');
+    }
+}
+
+function metric(label, value, tone) {
+    return `<div class="metric-tile ${tone || ''}"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
+}
+
+function showResults(data, format) {
+    el.loadingSection.classList.add('hidden');
+    el.resultsSection.classList.remove('hidden');
+    el.resultsSection.classList.add('animate-slide-up');
+
+    if (state.mode === 'classic') {
+        el.resultsTitle.textContent = 'Templating Complete!';
+        el.resultsDesc.textContent = "Appended 'Cleaned Name (exact match, no spaces/chars)', 'by Left 25 Characters', 'by Left 15 Characters' and 'by Left 10 Characters'.";
+        el.metricsGrid.innerHTML = metric('Records processed', data.total_records.toLocaleString());
+        el.previewWrap.classList.add('hidden');
+    } else {
+        const s = data.summary;
+        el.resultsTitle.textContent = 'Formatting Complete!';
+        el.resultsDesc.textContent = format === 'csv'
+            ? 'Download a .zip with formatted_list, review_queue, company_registry, edit_log and summary CSVs.'
+            : 'Download a workbook with Formatted List, Review Queue, Company Registry, Edit Log and Summary sheets.';
+        el.metricsGrid.innerHTML = [
+            metric('Rows out', s.rows_out.toLocaleString()),
+            metric('Exact duplicates removed', s.exact_duplicates_removed.toLocaleString()),
+            metric('Companies (IDs)', s.companies_in_lot.toLocaleString()),
+            metric('New IDs minted', s.new_company_ids.toLocaleString()),
+            metric('Existing IDs reused', s.existing_company_ids_reused.toLocaleString()),
+            metric('Employee size banded', s.employee_size_banded.toLocaleString()),
+            metric('Turnover banded', s.turnover_banded.toLocaleString()),
+            metric('Contact duplicates', s.contact_duplicates.toLocaleString(), s.contact_duplicates ? 'warn' : ''),
+            metric('DNC rows', s.dnc_rows.toLocaleString(), s.dnc_rows ? 'warn' : ''),
+            metric('Possible company matches', s.possible_company_matches.toLocaleString(), s.possible_company_matches ? 'warn' : ''),
+            metric('Rows needing review', s.rows_needing_review.toLocaleString(), s.rows_needing_review ? 'warn' : 'ok'),
+            metric('Cell edits logged', s.cell_edits_logged.toLocaleString()),
+        ].join('');
+        if (s.near_match_check && s.near_match_check.startsWith('skipped')) {
+            el.resultsDesc.textContent += ` Note: near-match check ${s.near_match_check}.`;
+        }
+        renderPreview(data.preview_columns, data.preview);
+    }
+
+    const zip = state.mode === 'format' && format === 'csv';
+    el.btnDownload.innerHTML = format === 'csv'
+        ? `<i class="fa-solid ${zip ? 'fa-file-zipper' : 'fa-file-csv'}"></i> <span>Download ${zip ? 'CSV Bundle' : 'CSV Dataset'}</span>`
+        : '<i class="fa-solid fa-file-excel"></i> <span>Download Excel Workbook</span>';
+}
+
+function renderPreview(cols, rows) {
+    if (!rows || !rows.length) { el.previewWrap.classList.add('hidden'); return; }
+    const head = `<thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>`;
+    const body = rows.map((r) => `<tr>${cols.map((c) => {
+        const v = r[c] ?? '';
+        const cls = c === 'Review Flags' && v ? ' class="flag"' : (c === 'DNC Flag' && v ? ' class="dnc"' : '');
+        return `<td${cls}>${esc(v)}</td>`;
+    }).join('')}</tr>`).join('');
+    el.previewTable.innerHTML = head + `<tbody>${body}</tbody>`;
+    el.previewWrap.classList.remove('hidden');
+}
+
+function restart() {
+    state.file = null;
+    state.headers = [];
+    state.downloadId = null;
+    state.inputMode = 'file';
+    el.inputFile.value = '';
+    el.inputRegistry.value = '';
+    el.txtArea.value = '';
+    el.zoneFile.classList.remove('active');
+    el.infoFile.textContent = 'No file selected (Supports CSV, XLSX, XLS, TXT)';
+    el.toggleFile.classList.add('active');
+    el.toggleText.classList.remove('active');
+    el.zoneFile.classList.remove('hidden');
+    el.zoneText.classList.add('hidden');
+    el.configBox.classList.add('hidden');
+    el.btnGenerate.disabled = true;
+    el.resultsSection.classList.add('hidden');
+    el.inputSection.classList.remove('hidden');
+    el.inputSection.classList.add('animate-slide-up');
+    applyMode();
+}
