@@ -64,3 +64,11 @@ htmlcov/
 coverage.xml
 .ruff_cache/
 .mypy_cache/
+
+# Online research cache (company lookups)
+research_cache.json
+research_cache.tmp
+
+# Local settings (company database link + token)
+matchlink_config.json
+apps_script/*.local.gs

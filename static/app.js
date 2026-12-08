@@ -23,6 +23,21 @@ const el = {
     selCountry: $('select-country-col'),
     selEmployee: $('select-employee-col'),
     selTurnover: $('select-turnover-col'),
+    selIndustry: $('select-industry-col'),
+    dbStatus: $('db-status'),
+    chkDbUse: $('chk-db-use'),
+    chkDbSave: $('chk-db-save'),
+    inputDbUrl: $('input-db-url'),
+    inputDbToken: $('input-db-token'),
+    btnDbConnect: $('btn-db-connect'),
+    dbSettings: $('db-settings'),
+    chkResearch: $('chk-research'),
+    researchOpts: $('research-opts'),
+    chkSrcWikidata: $('chk-src-wikidata'),
+    chkSrcClaude: $('chk-src-claude'),
+    claudeStatus: $('claude-status'),
+    inputResearchLimit: $('input-research-limit'),
+    researchLimitVal: $('research-limit-val'),
     selId: $('select-id-col'),
     selRevenueUnit: $('select-revenue-unit'),
     chkDedup: $('chk-dedup'),
@@ -75,7 +90,7 @@ function applyMode() {
     el.modeClassic.classList.toggle('active', !fmt);
     document.querySelectorAll('.format-only').forEach((n) => n.classList.toggle('hidden', !fmt));
     el.modeDesc.textContent = fmt
-        ? 'Upload a lot (CSV/Excel) or paste company names. MatchLink 2 standardizes names, assigns Company IDs, bands employee size and turnover to the locked brackets, cleans contacts, and flags anything unclear for human review.'
+        ? 'Upload a lot (CSV/Excel) or paste company names. MatchLink 2 standardizes names, assigns Company IDs, bands employee size and turnover to the locked brackets, standardizes industry, can look up blanks online, cleans contacts, and flags anything unclear for human review.'
         : 'Original Match-Link templater: appends Cleaned Name (exact match, no spaces/chars) and Left 25 / 15 / 10 formula columns. Output is identical to Match-Link v1.';
     el.btnGenerateLabel.textContent = fmt ? 'Format Lot' : 'Generate Template';
     el.csvLabel.textContent = fmt ? 'CSV bundle (.zip)' : 'CSV Dataset (.csv)';
@@ -161,6 +176,7 @@ function populateSelectors(headers, det) {
     fillSelect(el.selCountry, headers, det.country, true);
     fillSelect(el.selEmployee, headers, det.employee_size, true);
     fillSelect(el.selTurnover, headers, det.turnover, true);
+    fillSelect(el.selIndustry, headers, det.industry, true);
     fillSelect(el.selId, headers, det.company_id, true);
 }
 
@@ -253,6 +269,15 @@ async function run() {
             fd.append('country_col', hasCols ? el.selCountry.value : '');
             fd.append('employee_col', hasCols ? el.selEmployee.value : '');
             fd.append('turnover_col', hasCols ? el.selTurnover.value : '');
+            fd.append('industry_col', hasCols ? el.selIndustry.value : '');
+            const providers = [];
+            if (el.chkSrcWikidata.checked) providers.push('wikidata');
+            if (el.chkSrcClaude.checked) providers.push('claude');
+            fd.append('research', el.chkResearch.checked && providers.length > 0);
+            fd.append('research_providers', providers.join(','));
+            fd.append('research_limit', el.inputResearchLimit.value);
+            fd.append('use_database', el.chkDbUse.checked);
+            fd.append('save_to_database', el.chkDbSave.checked);
             fd.append('company_id_col', hasCols ? el.selId.value : '');
             fd.append('revenue_unit', el.selRevenueUnit.value);
             fd.append('clean_contacts', el.chkClean.checked);
@@ -306,12 +331,40 @@ function showResults(data, format) {
             metric('Existing IDs reused', s.existing_company_ids_reused.toLocaleString()),
             metric('Employee size banded', s.employee_size_banded.toLocaleString()),
             metric('Turnover banded', s.turnover_banded.toLocaleString()),
+            metric('Industry mapped', s.industry_mapped.toLocaleString()),
+            ...(s.research && s.research !== 'off' ? [
+                metric('Companies researched', s.companies_researched.toLocaleString()),
+                metric('Filled by research', (s.researched_employee_size + s.researched_turnover + s.researched_industry).toLocaleString(), 'warn'),
+            ] : []),
+            ...(s.database && s.database !== 'off' ? [
+                metric('Known in database', s.database_ids_reused.toLocaleString()),
+                metric('New to database', s.database_new_companies.toLocaleString()),
+                metric('Filled from database', s.database_fields_filled.toLocaleString()),
+            ] : []),
             metric('Contact duplicates', s.contact_duplicates.toLocaleString(), s.contact_duplicates ? 'warn' : ''),
             metric('DNC rows', s.dnc_rows.toLocaleString(), s.dnc_rows ? 'warn' : ''),
             metric('Possible company matches', s.possible_company_matches.toLocaleString(), s.possible_company_matches ? 'warn' : ''),
             metric('Rows needing review', s.rows_needing_review.toLocaleString(), s.rows_needing_review ? 'warn' : 'ok'),
             metric('Cell edits logged', s.cell_edits_logged.toLocaleString()),
         ].join('');
+        if (s.research && s.research !== 'off') {
+            el.resultsDesc.textContent += ` Research ${s.research}.`;
+            if (s.companies_not_researched_over_limit) {
+                el.resultsDesc.textContent += ` ${s.companies_not_researched_over_limit} more companies were not looked up (over the limit).`;
+            }
+            if (s.research_problems && s.research_problems.length) {
+                el.resultsDesc.textContent += ` ${s.research_problems.length} lookup problem(s); see the Summary sheet.`;
+            }
+        }
+        if (s.database && s.database !== 'off') {
+            el.resultsDesc.textContent += s.database_rows_added || s.database_rows_updated
+                ? ` Company database: ${s.database_rows_added} added, ${s.database_rows_updated} updated.`
+                : ' Company database: nothing saved.';
+            if (s.database_problem) el.resultsDesc.textContent += ` ${s.database_problem}`;
+            if (s.database_conflicts && s.database_conflicts.length) {
+                el.resultsDesc.textContent += ` ${s.database_conflicts.length} value(s) differ from the database (kept database values; see Summary).`;
+            }
+        }
         if (s.near_match_check && s.near_match_check.startsWith('skipped')) {
             el.resultsDesc.textContent += ` Note: near-match check ${s.near_match_check}.`;
         }
@@ -357,3 +410,56 @@ function restart() {
     el.inputSection.classList.add('animate-slide-up');
     applyMode();
 }
+
+// ---- online research options ----
+el.chkResearch.addEventListener('change', () => {
+    el.researchOpts.classList.toggle('hidden', !el.chkResearch.checked);
+});
+el.inputResearchLimit.addEventListener('input', () => {
+    el.researchLimitVal.textContent = el.inputResearchLimit.value;
+});
+fetch('/api/health').then((r) => r.json()).then((h) => {
+    if (h.claude_research_configured) {
+        el.claudeStatus.textContent = '(credentials found; paid per lookup)';
+    } else {
+        el.claudeStatus.textContent = '(no Anthropic credentials found on the server)';
+        el.chkSrcClaude.checked = false;
+        el.chkSrcClaude.disabled = true;
+    }
+}).catch(() => {});
+
+// ---- company database (Google Sheet) ----
+function showDbStatus(d) {
+    if (!d.configured) {
+        el.dbStatus.textContent = 'Not connected';
+        el.chkDbUse.checked = false;
+        el.chkDbUse.disabled = true;
+        el.chkDbSave.checked = false;
+        el.chkDbSave.disabled = true;
+        el.dbSettings.open = true;
+        return;
+    }
+    const kind = d.mode === 'apps_script' ? 'Apps Script (read + save)' : 'sheet link (read-only)';
+    const count = d.companies !== undefined ? `, ${d.companies} companies` : '';
+    el.dbStatus.textContent = `Connected: ${kind}${count}`;
+    el.chkDbUse.disabled = false;
+    el.chkDbUse.checked = true;
+    el.chkDbSave.disabled = !d.can_write;
+    el.chkDbSave.checked = d.can_write;
+}
+fetch('/api/database').then((r) => r.json()).then(showDbStatus).catch(() => {});
+el.btnDbConnect.addEventListener('click', async () => {
+    const fd = new FormData();
+    fd.append('url', el.inputDbUrl.value.trim());
+    fd.append('token', el.inputDbToken.value.trim());
+    el.dbStatus.textContent = 'Connecting...';
+    try {
+        const r = await fetch('/api/database', { method: 'POST', body: fd });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.detail || 'Could not connect');
+        showDbStatus(d);
+        el.inputDbToken.value = '';
+    } catch (e) {
+        el.dbStatus.textContent = `Error: ${e.message}`;
+    }
+});

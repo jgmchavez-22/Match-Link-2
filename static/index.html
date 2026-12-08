@@ -22,7 +22,7 @@
                 <i class="fa-solid fa-wand-magic-sparkles logo-icon"></i>
                 <span class="logo-text">Match<span>Link</span> <span class="version-pill">2</span></span>
             </div>
-            <p class="tagline">All-in-one formatter: standardized company names, auto Company IDs, employee size &amp; turnover bands, plus the classic Cleaned Name / Left 25 / 15 / 10 helpers</p>
+            <p class="tagline">All-in-one formatter: standardized company names, auto Company IDs, employee size, turnover &amp; industry, online lookup for blanks, plus the classic Cleaned Name / Left 25 / 15 / 10 helpers</p>
         </header>
 
         <main class="main-content">
@@ -36,7 +36,7 @@
                         <i class="fa-solid fa-scissors"></i> Classic Templater
                     </button>
                 </div>
-                <p class="section-desc" id="mode-desc">Upload a lot (CSV/Excel) or paste company names. MatchLink 2 standardizes names, assigns Company IDs, bands employee size and turnover to the locked brackets, cleans contacts, and flags anything unclear for human review.</p>
+                <p class="section-desc" id="mode-desc">Upload a lot (CSV/Excel) or paste company names. MatchLink 2 standardizes names, assigns Company IDs, bands employee size and turnover to the locked brackets, standardizes industry, can look up blanks online, cleans contacts, and flags anything unclear for human review.</p>
 
                 <!-- Input -->
                 <div class="input-toggle-bar small">
@@ -89,6 +89,10 @@
                             <div class="select-wrapper"><select id="select-turnover-col"></select></div>
                         </div>
                         <div class="form-group format-only">
+                            <label for="select-industry-col">Industry</label>
+                            <div class="select-wrapper"><select id="select-industry-col"></select></div>
+                        </div>
+                        <div class="form-group format-only">
                             <label for="select-id-col">Existing Company ID <span class="muted">(kept; blanks filled)</span></label>
                             <div class="select-wrapper"><select id="select-id-col"></select></div>
                         </div>
@@ -133,6 +137,42 @@
                             <p class="slider-desc">0 turns near-match detection off.</p>
                         </div>
                     </div>
+                    <div class="research-box format-only" id="db-box">
+                        <div class="db-head">
+                            <strong><i class="fa-solid fa-database text-indigo"></i> Company Database (Google Sheet)</strong>
+                            <span class="muted" id="db-status">Not connected</span>
+                        </div>
+                        <div class="grid-2" style="margin-top: 0.5rem;">
+                            <label class="checkbox-label"><input type="checkbox" id="chk-db-use" checked><span>Use it for Company IDs and known values</span></label>
+                            <label class="checkbox-label"><input type="checkbox" id="chk-db-save" checked><span>Save new / updated companies to it</span></label>
+                        </div>
+                        <details id="db-settings" style="margin-top: 0.5rem;">
+                            <summary class="muted">Connection settings</summary>
+                            <div class="form-group" style="margin-top: 0.5rem;">
+                                <label for="input-db-url">Google Sheet link <span class="muted">(read-only)</span> or Apps Script web-app URL <span class="muted">(read + save)</span></label>
+                                <input type="text" id="input-db-url" class="text-input" placeholder="https://docs.google.com/spreadsheets/d/... or https://script.google.com/macros/s/.../exec">
+                            </div>
+                            <div class="form-group">
+                                <label for="input-db-token">Access token <span class="muted">(Apps Script only; same as TOKEN in the script)</span></label>
+                                <input type="password" id="input-db-token" class="text-input" autocomplete="off">
+                            </div>
+                            <button type="button" class="btn" id="btn-db-connect">Connect &amp; test</button>
+                        </details>
+                    </div>
+                    <div class="research-box format-only">
+                        <label class="checkbox-label"><input type="checkbox" id="chk-research"><span><strong>Research blank Employee Size, Turnover and Industry online</strong></span></label>
+                        <div id="research-opts" class="hidden">
+                            <div class="grid-2" style="margin-top: 0.5rem;">
+                                <label class="checkbox-label"><input type="checkbox" id="chk-src-wikidata" checked><span>Wikidata <span class="muted">(free, best for large companies)</span></span></label>
+                                <label class="checkbox-label"><input type="checkbox" id="chk-src-claude"><span>Claude web search <span class="muted" id="claude-status">(needs Anthropic credentials; paid)</span></span></label>
+                            </div>
+                            <div class="form-group" style="margin-top: 0.5rem;">
+                                <label for="input-research-limit">Look up at most <strong id="research-limit-val">25</strong> companies per run</label>
+                                <input type="range" id="input-research-limit" min="1" max="200" value="25">
+                                <p class="slider-desc">One lookup per company, cached for 90 days. Only blank cells are filled; every filled cell is flagged "verify" with its source link, and typed values are never overwritten.</p>
+                            </div>
+                        </div>
+                    </div>
                     <div class="form-group format-only" style="margin-top: 0.5rem;">
                         <label for="input-registry">Company Registry <span class="muted">(optional: last run's workbook or registry CSV keeps IDs stable across lots)</span></label>
                         <input type="file" id="input-registry" accept=".csv, .xlsx, .xls" class="text-input">
@@ -172,7 +212,7 @@
                         </svg>
                     </div>
                     <h2>Formatting...</h2>
-                    <p class="processing-sub">Standardizing names, assigning Company IDs, banding size &amp; turnover, and building helper columns.</p>
+                    <p class="processing-sub">Standardizing names, assigning Company IDs, banding size, turnover &amp; industry, and building helper columns. Online research can take a few minutes.</p>
                 </div>
             </section>
 

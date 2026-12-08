@@ -777,3 +777,18 @@ code { background: rgba(255, 255, 255, 0.06); padding: 0.05rem 0.35rem; border-r
 
 body { align-items: flex-start; }
 .app-container.wide { padding-top: 3rem; padding-bottom: 3rem; }
+
+.research-box {
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    border: 1px dashed rgba(129, 140, 248, 0.45);
+    border-radius: 10px;
+}
+
+.db-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+#db-settings summary { cursor: pointer; }

@@ -4,3 +4,4 @@ pandas>=2.0.0
 openpyxl>=3.1.0
 python-multipart>=0.0.5
 rapidfuzz>=3.0.0
+anthropic>=2.18.0

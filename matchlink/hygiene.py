@@ -211,6 +211,9 @@ def detect_columns(headers: list[str]) -> dict[str, Any]:
         "turnover": find_column(
             headers, ["revenue", "turnover", "annual sales", "sales volume"]
         ),
+        "industry": find_column(
+            headers, ["industry", "sector", "vertical", "line of business"]
+        ),
         "phones": find_columns(
             headers,
             ["phone", "mobile", "tel", "direct dial", "mainline", "udid", "cell"],

@@ -282,24 +282,26 @@ def test_pipeline_ids_bands_and_order():
     # Contact duplicate via normalised email
     assert d.loc[1, "Duplicate Of"] == "Row 2 (email)"
     # Strict column order
-    tail = list(d.columns[-11:])
+    tail = list(d.columns[-13:])
     assert tail == [
         "Company ID",
         "Standardized Company Name",
         "Employee Size (Std)",
         "Turnover (Std)",
+        "Industry (Std)",
         "Cleaned Name (exact match, no spaces/chars)",
         "by Left 25 Characters",
         "by Left 15 Characters",
         "by Left 10 Characters",
         "Duplicate Of",
         "DNC Flag",
+        "Research Sources",
         "Review Flags",
     ]
     # LEFT formulas point at the Cleaned Name column
     cleaned_idx = list(d.columns).index("Cleaned Name (exact match, no spaces/chars)")
-    assert cleaned_idx == 10  # column K
-    assert d.loc[0, "by Left 25 Characters"] == "=LEFT(K2, 25)"
+    assert cleaned_idx == 11  # column L
+    assert d.loc[0, "by Left 25 Characters"] == "=LEFT(L2, 25)"
 
 
 def test_pipeline_auto_merge_when_enabled():
@@ -422,6 +424,7 @@ def test_api_format_roundtrip(client, fmt):
             "Formatted List",
             "Review Queue",
             "Company Registry",
+            "Database Updates",
             "Edit Log",
             "Summary",
         ]

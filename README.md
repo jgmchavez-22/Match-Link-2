@@ -1,6 +1,6 @@
 # MatchLink 2 // All-in-One Formatter
 
-> One upload: standardized company names, auto-assigned Company IDs, employee size and turnover bands, cleaned contacts, review flags, and the original Match-Link `Cleaned Name` / `LEFT 25 / 15 / 10` helper columns.
+> One upload: standardized company names, auto-assigned Company IDs, employee size, turnover and industry standardized (with optional online lookup for blanks), cleaned contacts, review flags, and the original Match-Link `Cleaned Name` / `LEFT 25 / 15 / 10` helper columns.
 
 MatchLink 2 builds on [Match-Link](https://github.com/jgmchavez-22/Match-Link) and keeps every original feature. It adds the formatting steps from the G9 data-cleaning workflow proposal (Part A: UPDATING), so one lot comes out paste-ready for the masterlist and for the Part B database.
 
@@ -17,6 +17,8 @@ MatchLink 2 builds on [Match-Link](https://github.com/jgmchavez-22/Match-Link) a
 | 5. Near matches | Typos like `Meridian Cloud Systms` are **flagged** "Possible match", not merged. Auto-merge is opt-in. | Doc 03 §5 (never auto-merge) |
 | 6. Employee size | Mapped to the 8 locked brackets | Doc 03 §3A / Gem masterlist |
 | 7. Turnover | Mapped to the 5 locked USD brackets | Doc 03 §3B / Gem masterlist |
+| 7b. Industry | Mapped to one of 23 standard industries (see below) | Workflow "standardized industry classifications" |
+| 7c. Research blanks (optional) | Blank Employee Size, Turnover and Industry looked up online, one lookup per company. Only blank cells are filled; every filled cell is flagged "verify" with its source link. | Workflow "research and populate missing fields" |
 | 8. Contacts | Duplicate email/LinkedIn/phone → `Duplicate Of: Row N (email)`. DNC markers → `DNC Flag` | Workflow dedupe + DNC screening |
 | 9. Original helpers | `Cleaned Name (exact match, no spaces/chars)` + `=LEFT(...,25/15/10)` live formulas, byte-for-byte the same as v1 | Match-Link v1 |
 | 10. Audit | Every cell edit goes to the **Edit Log**, with phones and emails masked by default. A **Review Queue** sheet lists every flagged row. | Workflow "log every edit", "mask sensitive data" |
@@ -47,15 +49,77 @@ A value gets a bracket **only if it fits entirely inside one**. These cases are 
 | `€2B`, `PHP 5 billion`, `SGD 300M` | **flagged**: not USD; no exchange rate is assumed |
 | `$1B+` | **flagged**: open-ended |
 
+### Industry
+
+Mapped to one of these 23 industries (ZoomInfo's top-level list, the source the team evaluated):
+
+`Agriculture` · `Business Services` · `Construction` · `Consumer Services` · `Education` · `Energy, Utilities & Waste` · `Finance` · `Government` · `Healthcare Services` · `Holding Companies & Conglomerates` · `Hospitality` · `Hospitals & Physicians Clinics` · `Insurance` · `Law Firms & Legal Services` · `Manufacturing` · `Media & Internet` · `Minerals & Mining` · `Organizations` · `Real Estate` · `Retail` · `Software` · `Telecommunications` · `Transportation`
+
+| Input | Result |
+|---|---|
+| `Computer Software`, `IT & Services`, `Cybersecurity` | `Software` |
+| `Banking`, `Financial Services` | `Finance` |
+| `Hospital & Health Care` | `Hospitals & Physicians Clinics` |
+| `Logistics & Supply Chain` | `Transportation` |
+| `Technology`, `Other` | **flagged**: too general |
+| `Banking and Mining` | **flagged**: matches several industries |
+
+The list and its keyword rules live in [`matchlink/industry.py`](matchlink/industry.py).
+
+### Researching blanks online
+
+Tick **Research blank Employee Size, Turnover and Industry online**. For each company with a blank in any of the three:
+
+1. **Wikidata** (free, no key). It accepts a Wikidata entry only when its name or alias matches the company exactly after legal suffixes are removed. If two entries match, it skips the company rather than pick one. It works well for large and listed companies; most small companies aren't on Wikidata.
+2. **Claude web search** (optional, paid). It fills what Wikidata didn't find. It needs Anthropic credentials on the machine running MatchLink: run `ant auth login` or set `ANTHROPIC_API_KEY`. Claude is told to report only facts stated on a page it found, each with its URL, and to leave a field blank rather than estimate. Any fact without a source URL is thrown away.
+
+What happens to the results:
+- **Same bracket rules.** Researched values go through the same rules as typed ones, so a non-USD revenue or a range that spans two brackets is still flagged, not banded.
+- **Nothing overwritten.** Original columns and typed values are never overwritten.
+- **Flagged and logged.** Every filled cell gets a `Researched … ; verify` flag and appears in the Review Queue. Its URL goes in the **Research Sources** column, and the fill is recorded in the Edit Log.
+- **Limit and cache.** At most N companies are looked up per run (default 25, set in the UI). Results are cached in `research_cache.json` for 90 days, so re-runs don't look the same company up again.
+- **What gets sent.** Only company names and countries are sent to Wikidata or Anthropic. Contact data never is.
+
 If a revenue column holds bare numbers in thousands (for example ZoomInfo's "Revenue (in 000s USD)"), set **Bare revenue numbers are in → USD thousands**.
 
 ### Output (strict column order)
 
-`[all original columns]` → `Company ID` → `Standardized Company Name` → `Employee Size (Std)` → `Turnover (Std)` → `Cleaned Name (exact match, no spaces/chars)` → `by Left 25 Characters` → `by Left 15 Characters` → `by Left 10 Characters` → `Duplicate Of` → `DNC Flag` → `Review Flags`
+`[all original columns]` → `Company ID` → `Standardized Company Name` → `Employee Size (Std)` → `Turnover (Std)` → `Industry (Std)` → `Cleaned Name (exact match, no spaces/chars)` → `by Left 25 Characters` → `by Left 15 Characters` → `by Left 10 Characters` → `Duplicate Of` → `DNC Flag` → `Research Sources` → `Review Flags`
 
 - If you map an existing Company ID column, it is filled in place: blanks get new IDs and existing IDs are never changed. No second ID column is added.
-- **Excel** export gives one workbook with five sheets: **Formatted List**, **Review Queue**, **Company Registry**, **Edit Log** and **Summary**.
-- **CSV** export gives a `.zip` with the same five tables.
+- **Excel** export gives one workbook with six sheets: **Formatted List**, **Review Queue**, **Company Registry**, **Database Updates**, **Edit Log** and **Summary**.
+- **CSV** export gives a `.zip` with the same six tables.
+
+### Company Database (Google Sheet)
+
+A Google Sheet is the team's master list of companies and Company IDs. Connect it in **Processing Options → Company Database → Connection settings**. The link is saved in `matchlink_config.json`, which is not committed.
+
+**Before each run**, MatchLink 2 reads the sheet:
+- **IDs stay the same.** A company already in the sheet keeps its Company ID, and new companies continue the numbering.
+- **Blanks are filled.** Known Employee Size, Turnover and Industry fill blank cells. These are marked `Company database` in **Research Sources** and recorded in the Edit Log. Typed values are not replaced.
+
+**After each run**, new and updated companies are written back:
+- **IDs and names never change.** Company IDs and names already in the sheet are never changed.
+- **Only blank fields are filled.** A blank field in the sheet is filled from the lot.
+- **Differences are reported, not written.** If the lot has a different value from the sheet, the sheet keeps its value and the difference appears in the Summary as `database_conflicts`.
+- **Every run lists the changes.** The download gets a **Database Updates** sheet with exactly the rows written, or the rows that would be written in read-only mode.
+
+Sheet columns: `Company ID` · `Standardized Company Name` · `Match Key` · `Country` · `Employee Size` · `Turnover` · `Industry` · `Name Variants` · `Times Seen` · `First Seen` · `Last Updated` · `Source`.
+
+There are two ways to connect:
+
+| Connection | Reads | Saves | Setup |
+|---|---|---|---|
+| Sheet link | yes | no (copy rows from **Database Updates** by hand) | Share the sheet as "Anyone with the link can view" and paste its link |
+| Apps Script web app | yes | yes | See below. The sheet can stay private. |
+
+**Apps Script setup (once, by the sheet owner):**
+1. Open the sheet, then **Extensions → Apps Script**.
+2. Replace the code with [`apps_script/MatchLinkDB.gs`](apps_script/MatchLinkDB.gs) and set `TOKEN` to a long random value.
+3. **Deploy → New deployment → Web app**. Set **Execute as: Me** and **Who has access: Anyone**, authorize when asked, and copy the URL ending in `/exec`.
+4. In MatchLink 2, paste that URL and the same token, then click **Connect & test**.
+
+Requests without the token are refused. The script creates a `Companies` tab with the headers on first save.
 
 ### Keeping Company IDs stable across lots
 
@@ -77,7 +141,7 @@ uvicorn main:app --port 8002
 
 **Docker:** `docker compose up --build`, then open http://localhost:8002.
 
-Try it with `samples/demo_lot_matchlink2.xlsx`. It is the G9 sample demo lot plus Employees and Annual Revenue columns and two extra test rows: a re-spelled company and a typo'd company.
+Try it with `samples/demo_lot_matchlink2.xlsx`. It is the G9 sample demo lot plus Employees, Annual Revenue and Industry columns and two extra test rows: a re-spelled company and a typo'd company. Its companies are fictional, so online research finds nothing for them; try research on a few real company names.
 
 The UI has two modes:
 - **All-in-One Formatter** (default)
@@ -88,10 +152,11 @@ The UI has two modes:
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/analyze` | Headers, row count, auto-detected columns |
-| `POST /api/format` | The all-in-one formatter. Form fields: `company_col` (required), `country_col`, `employee_col`, `turnover_col`, `company_id_col`, `export_format` (`excel`/`csv`), `deduplicate`, `clean_contacts`, `flag_contact_dupes`, `flag_dnc`, `fuzzy_threshold` (0–100, 0 = off), `auto_merge_fuzzy`, `id_prefix`, `revenue_unit` (`units`/`thousands`/`millions`), `uppercase_names`, `mask_log`, optional `registry_file` |
+| `POST /api/format` | The all-in-one formatter. Form fields: `company_col` (required), `country_col`, `employee_col`, `turnover_col`, `industry_col`, `company_id_col`, `research` (true/false), `research_providers` (`wikidata`, `claude` or `wikidata,claude`), `research_limit`, `use_database`, `save_to_database`, `export_format` (`excel`/`csv`), `deduplicate`, `clean_contacts`, `flag_contact_dupes`, `flag_dnc`, `fuzzy_threshold` (0–100, 0 = off), `auto_merge_fuzzy`, `id_prefix`, `revenue_unit` (`units`/`thousands`/`millions`), `uppercase_names`, `mask_log`, optional `registry_file` |
 | `GET /api/download/{id}` | Download a result (single use, 30-minute TTL) |
 | `POST /api/parse-headers`, `POST /api/template` | Original Match-Link endpoints, unchanged |
-| `GET /api/health` | Status + version |
+| `GET /api/database`, `POST /api/database` | Database connection status; connect (form `url`, `token`) or disconnect (empty `url`) |
+| `GET /api/health` | Status, version, and whether Claude research credentials were found |
 
 The core is also usable without the web app:
 
@@ -116,7 +181,7 @@ result.data, result.edit_log, result.registry, result.summary
 
 ```bash
 pip install -r requirements-dev.txt
-pytest --cov=. --cov-report=term-missing   # 120 tests: 30 original + 90 new
+pytest --cov=. --cov-report=term-missing   # 189 tests: 30 original + 159 new (no network needed)
 ruff check . && ruff format --check .
 ```
 
@@ -131,6 +196,8 @@ ruff check . && ruff format --check .
 - **Company ID format.** Doc 03 confirms a `COMPANY ID` field in the raw Incall exports but does not document its format. MatchLink 2 defaults to `CMP_0000001`, mirroring the documented RECORD ID pattern `<PREFIX>_<7-digit>`. Set the prefix in the UI once the real format is confirmed.
 - **Revenue under $250M.** The locked revenue brackets start at $250M, so smaller companies are flagged and get no bracket. Decide whether Part B needs a lower bracket.
 - **Non-USD turnover.** It is flagged, not converted. If the team wants automatic conversion, an approved rate source and date are needed.
+- **Industry list.** The docs don't fix a list, so MatchLink 2 uses ZoomInfo's 23 top-level industries. Confirm this, or supply the team's list and it can be swapped in [`matchlink/industry.py`](matchlink/industry.py).
+- **Paid research.** Claude web search costs money per company looked up (search fees plus tokens). Agree a budget before turning it on for large lots.
 
 ---
 
@@ -143,12 +210,18 @@ matchlink-2/
 │   ├── names.py            # original suffix/cleaning functions + display standardization + company key
 │   ├── ids.py              # Company ID registry, minting, near-match detection
 │   ├── bands.py            # locked employee-size and turnover brackets
+│   ├── industry.py         # standard industry list + keyword mapping
+│   ├── research.py         # online lookup for blanks (Wikidata, Claude web search)
+│   ├── sheetdb.py          # Google Sheets company database (read, merge, save)
 │   ├── hygiene.py          # junk, phone, email, LinkedIn, DNC, column detection
 │   └── pipeline.py         # the all-in-one formatter
+├── apps_script/MatchLinkDB.gs  # paste into the database sheet's Apps Script
 ├── static/                 # web UI (index.html, app.js, style.css)
 ├── tests/
 │   ├── test_templater.py   # original Match-Link suite (unchanged)
-│   └── test_matchlink2.py  # MatchLink 2 suite
+│   ├── test_matchlink2.py  # MatchLink 2 suite
+│   ├── test_research.py    # industry + research suite (stubbed, offline)
+│   └── test_database.py    # company database suite (stubbed, offline)
 ├── samples/demo_lot_matchlink2.xlsx
 └── run.bat / run.sh / Dockerfile / docker-compose.yml
 ```

@@ -7,7 +7,8 @@ Order of operations (mirrors the workflow proposal's gates):
   3. Company name standardized + company key built
   4. Company IDs: registry -> existing IDs in the file -> new IDs minted
   5. Near-match companies flagged (or merged, if explicitly enabled)
-  6. Employee size and turnover banded to the locked brackets
+  6. Employee size and turnover banded to the locked brackets; industry
+     mapped to the standard list; blanks optionally researched online
   7. Contact duplicates (email / LinkedIn / phone) and DNC markers flagged
   8. Original Match-Link helper columns: Cleaned Name + LEFT 25/15/10 formulas
   9. Output in strict column order + Edit Log + Company Registry + Summary
@@ -17,7 +18,8 @@ Job titles are never modified.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from typing import Any
 
 import pandas as pd
@@ -33,7 +35,16 @@ from .hygiene import (
     is_junk,
 )
 from .ids import CompanyRegistry, fuzzy_candidates
+from .industry import standardize_industry
 from .names import clean_company_name, company_key, standardize_company_name
+from .research import (
+    ResearchCache,
+    Researcher,
+    ResearchRequest,
+    build_researchers,
+    research_companies,
+)
+from .sheetdb import DB_FIELDS, build_updates, empty_counters
 
 CLEANED_COL = "Cleaned Name (exact match, no spaces/chars)"
 LEFT_COLS = [
@@ -46,8 +57,9 @@ NEW_COLS = [
     "Standardized Company Name",
     "Employee Size (Std)",
     "Turnover (Std)",
+    "Industry (Std)",
 ]
-TAIL_COLS = ["Duplicate Of", "DNC Flag", "Review Flags"]
+TAIL_COLS = ["Duplicate Of", "DNC Flag", "Research Sources", "Review Flags"]
 MAX_LOG_ROWS = 250_000
 FUZZY_MAX_KEYS = 50_000
 
@@ -58,6 +70,7 @@ class FormatOptions:
     country_col: str | None = None
     employee_col: str | None = None
     turnover_col: str | None = None
+    industry_col: str | None = None
     company_id_col: str | None = None
     job_title_col: str | None = None
     deduplicate: bool = True
@@ -70,6 +83,10 @@ class FormatOptions:
     revenue_unit: str = "units"
     uppercase_names: bool = True
     mask_log: bool = True
+    research: bool = False  # look up blank size / turnover / industry online
+    research_providers: list[str] = field(default_factory=lambda: ["wikidata"])
+    research_limit: int = 25  # max companies looked up per run
+    research_cache_path: str | None = None
 
 
 @dataclass
@@ -79,6 +96,7 @@ class FormatResult:
     registry: pd.DataFrame
     summary: dict[str, Any]
     columns_used: dict[str, Any]
+    database_updates: list[dict[str, Any]] = field(default_factory=list)
 
 
 def get_column_letter(col_idx: int) -> str:
@@ -118,6 +136,8 @@ def run_pipeline(
     df: pd.DataFrame,
     opts: FormatOptions,
     registry_pairs: list[tuple[str, str]] | None = None,
+    researchers: list[Researcher] | None = None,
+    database_rows: list[dict[str, str]] | None = None,
 ) -> FormatResult:
     if opts.company_col not in df.columns:
         raise ValueError(
@@ -128,6 +148,7 @@ def run_pipeline(
         ("Country", opts.country_col),
         ("Employee size", opts.employee_col),
         ("Turnover", opts.turnover_col),
+        ("Industry", opts.industry_col),
         ("Company ID", opts.company_id_col),
     ]:
         if col and col not in df.columns:
@@ -225,6 +246,20 @@ def run_pipeline(
         note = reg.seed(cid, k, std, "registry")
         if note:
             registry_conflicts.append(note)
+    # Company database (Google Sheet): same as a registry, plus known values.
+    db_values: dict[str, dict[str, str]] = {}
+    db_loaded = 0
+    for row in database_rows or []:
+        cid = str(row.get("Company ID", "") or "").strip()
+        rname = str(row.get("Standardized Company Name", "") or "").strip()
+        if not cid or not rname:
+            continue
+        db_loaded += 1
+        std, _ = standardize_company_name(rname, upper=opts.uppercase_names)
+        note = reg.seed(cid, company_key(rname), std, "registry")
+        if note:
+            registry_conflicts.append(f"Company database: {note}")
+        db_values[cid] = {f: str(row.get(f, "") or "").strip() for f in DB_FIELDS}
 
     existing_ids = (
         df[opts.company_id_col].tolist() if opts.company_id_col else [None] * n
@@ -320,6 +355,55 @@ def run_pipeline(
             if note:
                 turn_flag += 1
                 flags[i].append(note)
+    ind_out = [""] * n
+    ind_ok = ind_flag = 0
+    if opts.industry_col:
+        for i, v in enumerate(df[opts.industry_col].tolist()):
+            label, note = standardize_industry(v)
+            ind_out[i] = label
+            if label:
+                ind_ok += 1
+            if note:
+                ind_flag += 1
+                flags[i].append(note)
+
+    # ---- 6a. fill blanks from the company database --------------------
+    src_out = [""] * n
+    db_filled = 0
+    outs_by_field = {
+        "Employee Size": emp_out,
+        "Turnover": turn_out,
+        "Industry": ind_out,
+    }
+    for i in range(n):
+        known = db_values.get(assigned[i])
+        if not known:
+            continue
+        for f, (label, allowed) in DB_FIELDS.items():
+            col = outs_by_field[f]
+            if not col[i] and known[f] in allowed:
+                col[i] = known[f]
+                db_filled += 1
+                add_log(i, label, "", known[f], "From company database", False)
+                if "Company database" not in src_out[i]:
+                    src_out[i] = "; ".join(
+                        x for x in (src_out[i], "Company database") if x
+                    )
+
+    # ---- 6b. research blanks online ------------------------------------
+    research_info = _research_blanks(
+        opts,
+        researchers,
+        keys,
+        canonical,
+        countries,
+        emp_out,
+        turn_out,
+        ind_out,
+        flags,
+        src_out,
+        add_log,
+    )
 
     # ---- 7. contact duplicates + DNC -----------------------------------
     dup_out = [""] * n
@@ -377,6 +461,7 @@ def run_pipeline(
         ("Standardized Company Name", canonical),
         ("Employee Size (Std)", emp_out),
         ("Turnover (Std)", turn_out),
+        ("Industry (Std)", ind_out),
         (
             CLEANED_COL,
             [clean_company_name(x) if isinstance(x, str) else "" for x in names],
@@ -398,6 +483,7 @@ def run_pipeline(
     for col_name, values in [
         ("Duplicate Of", dup_out),
         ("DNC Flag", dnc_out),
+        ("Research Sources", src_out),
         ("Review Flags", ["; ".join(dict.fromkeys(f)) for f in flags]),
     ]:
         final = _unique_name(col_name, existing_cols)
@@ -446,6 +532,9 @@ def run_pipeline(
         "employee_size_flagged": emp_flag,
         "turnover_banded": turn_ok,
         "turnover_flagged": turn_flag,
+        "industry_mapped": ind_ok,
+        "industry_flagged": ind_flag,
+        **research_info,
         "contact_duplicates": sum(1 for d in dup_out if d),
         "dnc_rows": sum(1 for d in dnc_out if d),
         "rows_needing_review": sum(1 for f in flags if f),
@@ -462,6 +551,7 @@ def run_pipeline(
         "country": opts.country_col,
         "employee_size": opts.employee_col,
         "turnover": opts.turnover_col,
+        "industry": opts.industry_col,
         "company_id": opts.company_id_col,
         "job_title_locked": job_col,
         "phones": phone_cols,
@@ -470,4 +560,163 @@ def run_pipeline(
         "dnc_sources": detected["dnc_sources"] if opts.flag_dnc else [],
     }
     edit_log = pd.DataFrame(log, columns=["Row", "Column", "Before", "After", "Rule"])
-    return FormatResult(out, edit_log, registry_df, summary, columns_used)
+
+    # ---- 10. company database updates ----------------------------------
+    lot: dict[str, dict[str, Any]] = {}
+    for i in range(n):
+        cid = assigned[i]
+        if not cid:
+            continue
+        c = lot.get(cid)
+        if c is None:
+            rec = records[i]
+            c = lot[cid] = {
+                "company_id": cid,
+                "name": canonical[i],
+                "key": rec.key if rec else keys[i],
+                "country": "",
+                "variants": [],
+                "rows": 0,
+                **empty_counters(),
+            }
+        c["rows"] += 1
+        if not c["country"] and not is_empty(countries[i]):
+            c["country"] = str(countries[i]).strip()
+        if std_names[i]:
+            c["variants"].append(std_names[i])
+        for f, col in outs_by_field.items():
+            if col[i]:
+                c[f][col[i]] += 1
+    db_updates, db_conflicts = build_updates(database_rows or [], list(lot.values()))
+    existing_db_ids = {
+        str(r.get("Company ID", "")).strip() for r in database_rows or []
+    }
+    summary.update(
+        database_companies_loaded=db_loaded,
+        database_ids_reused=sum(1 for cid in lot if cid in existing_db_ids),
+        database_fields_filled=db_filled,
+        database_new_companies=sum(
+            1 for u in db_updates if u["Company ID"] not in existing_db_ids
+        ),
+        database_conflicts=db_conflicts[:50],
+    )
+    return FormatResult(out, edit_log, registry_df, summary, columns_used, db_updates)
+
+
+_TRAILING_NOTE = re.compile(r"\s*\([^)]*\)\s*$")
+_FIELD_LABEL = {
+    "employee_size": "Employee Size (Std)",
+    "turnover": "Turnover (Std)",
+    "industry": "Industry (Std)",
+}
+_FIELD_ATTR = {
+    "employee_size": "employees",
+    "turnover": "revenue",
+    "industry": "industry",
+}
+
+
+def _std_researched(f: str, raw: str) -> tuple[str, str]:
+    if f == "industry":
+        return standardize_industry(raw)
+    value = _TRAILING_NOTE.sub("", raw)  # drop "(2024)" / "(FY2024)"
+    if f == "employee_size":
+        return standardize_employee_size(value)
+    return standardize_turnover(value, "units")
+
+
+def _research_blanks(
+    opts: FormatOptions,
+    researchers: list[Researcher] | None,
+    keys: list[str],
+    canonical: list[str],
+    countries: list[Any],
+    emp_out: list[str],
+    turn_out: list[str],
+    ind_out: list[str],
+    flags: list[list[str]],
+    src_out: list[str],
+    add_log: Any,
+) -> dict[str, Any]:
+    """Fill blank Std cells from online lookups, one lookup per company."""
+    info: dict[str, Any] = {
+        "research": "off",
+        "companies_researched": 0,
+        "companies_not_researched_over_limit": 0,
+        "researched_employee_size": 0,
+        "researched_turnover": 0,
+        "researched_industry": 0,
+        "research_problems": [],
+    }
+    if not opts.research:
+        return info
+    problems: list[str] = []
+    if researchers is None:
+        researchers, problems = build_researchers(opts.research_providers)
+    if not researchers:
+        info["research"] = "skipped: no research provider available"
+        info["research_problems"] = problems
+        return info
+
+    outs = {"employee_size": emp_out, "turnover": turn_out, "industry": ind_out}
+    need: dict[str, set[str]] = {}
+    first_row: dict[str, int] = {}
+    for i, k in enumerate(keys):
+        if not k:
+            continue
+        missing = {f for f, col in outs.items() if not col[i]}
+        if missing:
+            need.setdefault(k, set()).update(missing)
+            first_row.setdefault(k, i)
+    ordered = sorted(need, key=lambda k: first_row[k])
+    chosen = ordered[: max(0, int(opts.research_limit))]
+    info["companies_not_researched_over_limit"] = len(ordered) - len(chosen)
+
+    reqs = []
+    for k in chosen:
+        i = first_row[k]
+        c = countries[i]
+        country = None if is_empty(c) else str(c).strip()
+        reqs.append(ResearchRequest(k, canonical[i], country, need[k]))
+    results = (
+        research_companies(reqs, researchers, ResearchCache(opts.research_cache_path))
+        if reqs
+        else {}
+    )
+
+    counts = {f: 0 for f in outs}
+    for k, res in results.items():
+        if res.error:
+            problems.append(f"{canonical[first_row[k]]}: {res.error}")
+        for f, col in outs.items():
+            raw = getattr(res, _FIELD_ATTR[f])
+            if not raw:
+                continue
+            band, note = _std_researched(f, raw)
+            who = res.provider.get(f, "online")
+            url = res.sources.get(f, "")
+            label = _FIELD_LABEL[f]
+            for i, rk in enumerate(keys):
+                if rk != k or col[i]:
+                    continue
+                if band:
+                    col[i] = band
+                    counts[f] += 1
+                    add_log(i, label, "", band, f"Researched ({who}): {raw}", False)
+                    flags[i].append(
+                        f"Researched {label} = {band} from {who} ({raw}); verify"
+                    )
+                else:
+                    flags[i].append(f"Researched {label} not used: {note or raw}")
+                if url and url not in src_out[i]:
+                    src_out[i] = "; ".join(x for x in (src_out[i], url) if x)
+
+    info.update(
+        research="on (" + ", ".join(r.name for r in researchers) + ")",
+        companies_researched=len(results),
+        researched_employee_size=counts["employee_size"],
+        researched_turnover=counts["turnover"],
+        researched_industry=counts["industry"],
+        research_problems=problems[:50],
+    )
+    return info

@@ -13,6 +13,7 @@ Keeps every original Match-Link endpoint (/api/parse-headers, /api/template,
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
 import math
@@ -38,6 +39,33 @@ from matchlink import (
 from matchlink import __version__ as ML_VERSION
 from matchlink.ids import load_registry_rows
 from matchlink.names import clean_company_name, standardize_legal_suffixes
+from matchlink.research import claude_configured
+from matchlink.sheetdb import DB_COLUMNS, SheetDatabase, connection_mode
+
+RESEARCH_CACHE = str(Path(__file__).resolve().parent / "research_cache.json")
+CONFIG_PATH = Path(__file__).resolve().parent / "matchlink_config.json"
+
+
+def load_config() -> dict[str, Any]:
+    try:
+        return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_config(cfg: dict[str, Any]) -> None:
+    CONFIG_PATH.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+
+def get_database() -> SheetDatabase | None:
+    db = load_config().get("database") or {}
+    if not db.get("url"):
+        return None
+    try:
+        return SheetDatabase(db["url"], db.get("token", ""))
+    except ValueError:
+        return None
+
 
 __all__ = [
     "BoundedResultStore",
@@ -266,9 +294,57 @@ async def api_template(
 # ---------------------------------------------------------------------------
 
 
+def _db_status(db: SheetDatabase | None) -> dict[str, Any]:
+    if db is None:
+        return {"configured": False, "mode": "", "can_write": False, "url": ""}
+    shown = db.url if db.mode == "sheet_link" else db.url[:60] + "..."
+    return {
+        "configured": True,
+        "mode": db.mode,
+        "can_write": db.can_write,
+        "url": shown,
+    }
+
+
+@app.get("/api/database")
+async def api_database_status() -> dict[str, Any]:
+    return _db_status(get_database())
+
+
+@app.post("/api/database")
+async def api_database_connect(
+    url: str = Form(""), token: str = Form("")
+) -> dict[str, Any]:
+    """Save the database connection after checking it can be read."""
+    url, token = url.strip(), token.strip()
+    if not url:
+        cfg = load_config()
+        cfg.pop("database", None)
+        save_config(cfg)
+        return _db_status(None)
+    if not connection_mode(url):
+        raise HTTPException(
+            400,
+            "Use a Google Sheets link or an Apps Script web-app URL ending in /exec.",
+        )
+    try:
+        db = SheetDatabase(url, token)
+        rows = await asyncio.to_thread(db.fetch)
+    except Exception as e:
+        raise HTTPException(400, f"Could not read the database: {e}")
+    cfg = load_config()
+    cfg["database"] = {"url": url, "token": token}
+    save_config(cfg)
+    return {**_db_status(db), "companies": len(rows)}
+
+
 @app.get("/api/health")
-async def api_health() -> dict[str, str]:
-    return {"status": "ok", "version": ML_VERSION}
+async def api_health() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "version": ML_VERSION,
+        "claude_research_configured": claude_configured(),
+    }
 
 
 @app.post("/api/analyze")
@@ -330,6 +406,7 @@ async def api_format(
     country_col: str = Form(""),
     employee_col: str = Form(""),
     turnover_col: str = Form(""),
+    industry_col: str = Form(""),
     company_id_col: str = Form(""),
     export_format: str = Form("excel"),
     deduplicate: bool = Form(True),
@@ -342,6 +419,11 @@ async def api_format(
     revenue_unit: str = Form("units"),
     uppercase_names: bool = Form(True),
     mask_log: bool = Form(True),
+    research: bool = Form(False),
+    research_providers: str = Form("wikidata"),
+    research_limit: int = Form(25),
+    use_database: bool = Form(True),
+    save_to_database: bool = Form(True),
     registry_file: UploadFile | None = File(None),
 ) -> dict[str, Any]:
     try:
@@ -361,6 +443,7 @@ async def api_format(
             country_col=_blank(country_col),
             employee_col=_blank(employee_col),
             turnover_col=_blank(turnover_col),
+            industry_col=_blank(industry_col),
             company_id_col=_blank(company_id_col),
             deduplicate=deduplicate,
             clean_contacts=clean_contacts,
@@ -374,8 +457,44 @@ async def api_format(
             else "units",
             uppercase_names=uppercase_names,
             mask_log=mask_log,
+            research=research,
+            research_providers=[x for x in research_providers.split(",") if x.strip()],
+            research_limit=max(0, min(500, int(research_limit))),
+            research_cache_path=RESEARCH_CACHE,
         )
-        result = run_pipeline(df, opts, registry_pairs)
+        # Online research can take a while; keep the server responsive.
+        db = get_database() if use_database else None
+        db_rows: list[dict[str, str]] = []
+        db_error = ""
+        if db is not None:
+            try:
+                db_rows = await asyncio.to_thread(db.fetch)
+            except Exception as e:  # keep formatting even if the sheet is down
+                db_error = f"Could not read company database: {e}"
+        result = await asyncio.to_thread(
+            run_pipeline, df, opts, registry_pairs, None, db_rows
+        )
+        db_saved: dict[str, Any] = {"added": 0, "updated": 0}
+        if db is not None and not db_error and result.database_updates:
+            if save_to_database and db.can_write:
+                try:
+                    db_saved = await asyncio.to_thread(
+                        db.upsert, result.database_updates
+                    )
+                except Exception as e:
+                    db_error = f"Could not save to company database: {e}"
+            elif save_to_database:
+                db_error = (
+                    "Database is read-only (sheet link): new companies are listed "
+                    "in the Database Updates sheet; connect the Apps Script to save."
+                )
+        result.summary.update(
+            database=_db_status(db)["mode"] if db else "off",
+            database_rows_added=db_saved.get("added", 0),
+            database_rows_updated=db_saved.get("updated", 0),
+            database_problem=db_error,
+        )
+        db_updates_df = pd.DataFrame(result.database_updates, columns=DB_COLUMNS)
 
         data = result.data
         review_cols = [
@@ -384,8 +503,12 @@ async def api_format(
                 company_col,
                 "Company ID" if "Company ID" in data.columns else opts.company_id_col,
                 "Standardized Company Name",
+                "Employee Size (Std)",
+                "Turnover (Std)",
+                "Industry (Std)",
                 "Duplicate Of",
                 "DNC Flag",
+                "Research Sources",
                 "Review Flags",
             ]
             if c and c in data.columns
@@ -412,6 +535,7 @@ async def api_format(
                     ("formatted_list.csv", data),
                     ("review_queue.csv", review),
                     ("company_registry.csv", result.registry),
+                    ("database_updates.csv", db_updates_df),
                     ("edit_log.csv", result.edit_log),
                     ("summary.csv", summary_df),
                 ]:
@@ -424,6 +548,7 @@ async def api_format(
                     ("Formatted List", data),
                     ("Review Queue", review),
                     ("Company Registry", result.registry),
+                    ("Database Updates", db_updates_df),
                     ("Edit Log", result.edit_log),
                     ("Summary", summary_df),
                 ]:
@@ -443,8 +568,11 @@ async def api_format(
                 "Employee Size (Std)",
                 opts.turnover_col,
                 "Turnover (Std)",
+                opts.industry_col,
+                "Industry (Std)",
                 "Duplicate Of",
                 "DNC Flag",
+                "Research Sources",
                 "Review Flags",
             ]
             if c and c in data.columns
