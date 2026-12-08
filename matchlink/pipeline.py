@@ -87,6 +87,9 @@ class FormatOptions:
     research_providers: list[str] = field(default_factory=lambda: ["wikidata"])
     research_limit: int = 25  # max companies looked up per run
     research_cache_path: str | None = None
+    verify_contacts: bool = False  # Contact Verification checklist
+    verify_mx: bool = False  # also look up each email domain's mail server
+    title_screener: Any = None  # checklists.TitleScreener (Job Title Screener)
 
 
 @dataclass
@@ -130,6 +133,75 @@ def _unique_name(name: str, existing: list[str]) -> str:
     while f"{name} ({i})" in existing:
         i += 1
     return f"{name} ({i})"
+
+
+def _run_checklists(opts, df, headers, email_cols, li_cols, job_col, canonical, flags):
+    """Contact Verification and Job Title Screener (see checklists.py)."""
+    from .checklists import MxChecker, check_email, check_linkedin
+    from .hygiene import find_column
+
+    n = len(df)
+    cols: list[tuple[str, list[Any]]] = []
+    summary: dict[str, Any] = {}
+    if opts.verify_contacts:
+        first_c = find_column(headers, ["first name", "firstname", "fname"])
+        last_c = find_column(headers, ["last name", "lastname", "lname", "surname"])
+        full_c = find_column(headers, ["full name", "fullname", "contact name"])
+        dom_c = find_column(
+            headers, ["domain", "website", "web site"], ["email", "linkedin"]
+        )
+
+        def val(col, i):
+            return "" if not col or is_empty(df.at[i, col]) else str(df.at[i, col])
+
+        emails = [
+            next((val(c, i) for c in email_cols if val(c, i)), "") for i in range(n)
+        ]
+        mx = None
+        if opts.verify_mx:
+            mx = MxChecker()
+            mx.prefetch(e.rsplit("@", 1)[1].lower() for e in emails if "@" in e)
+        email_out, li_out = [""] * n, [""] * n
+        for i in range(n):
+            names = {
+                "first": val(first_c, i),
+                "last": val(last_c, i),
+                "full": val(full_c, i),
+            }
+            st, notes = check_email(
+                emails[i],
+                company=canonical[i],
+                company_domain=val(dom_c, i),
+                mx=mx,
+                **names,
+            )
+            email_out[i] = st
+            flags[i].extend(f"Email check: {x}" for x in notes)
+            li = next((val(c, i) for c in li_cols if val(c, i)), "")
+            st, notes = check_linkedin(li, **names)
+            li_out[i] = st
+            flags[i].extend(f"LinkedIn check: {x}" for x in notes)
+        cols += [("Email Check", email_out), ("LinkedIn Check", li_out)]
+        summary.update(
+            emails_checked=sum(1 for x in email_out if x),
+            emails_to_check=sum(1 for x in email_out if x in ("Check", "Invalid")),
+            linkedin_checked=sum(1 for x in li_out if x),
+            linkedin_to_check=sum(1 for x in li_out if x in ("Check", "Invalid")),
+            mail_server_lookup="on" if opts.verify_mx else "off",
+        )
+    screener = opts.title_screener
+    if screener is not None and screener.active and job_col:
+        titles = [screener.screen(df.at[i, job_col]) for i in range(n)]
+        for i, t in enumerate(titles):
+            if t == "Review":
+                flags[i].append("Job title not on the approved list: review")
+        cols.append(("Title Screen", titles))
+        summary.update(
+            titles_target=sum(1 for t in titles if t.startswith("Target")),
+            titles_not_target=sum(1 for t in titles if t.startswith("Not target")),
+            titles_review=sum(1 for t in titles if t == "Review"),
+        )
+    return cols, summary
 
 
 def run_pipeline(
@@ -440,6 +512,11 @@ def run_pipeline(
                 if has_dnc_marker(v):
                     dnc_out[i] = "DNC"
 
+    # ---- 7b. checklists: contact verification + job title screener ----
+    check_cols, check_summary = _run_checklists(
+        opts, df, headers, email_cols, li_cols, job_col, canonical, flags
+    )
+
     # ---- 8. assemble in strict column order ----------------------------
     out = df.copy()
     existing_cols = [str(c) for c in out.columns]
@@ -481,6 +558,7 @@ def run_pipeline(
         existing_cols.append(final)
 
     for col_name, values in [
+        *check_cols,
         ("Duplicate Of", dup_out),
         ("DNC Flag", dnc_out),
         ("Research Sources", src_out),
@@ -535,6 +613,7 @@ def run_pipeline(
         "industry_mapped": ind_ok,
         "industry_flagged": ind_flag,
         **research_info,
+        **check_summary,
         "contact_duplicates": sum(1 for d in dup_out if d),
         "dnc_rows": sum(1 for d in dnc_out if d),
         "rows_needing_review": sum(1 for f in flags if f),

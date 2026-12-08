@@ -1,0 +1,655 @@
+{
+ "_source": "Country/Region pairs in G9 MASTERLIST ANZ, ASIA, EMEA and NA (List tabs), 2026-12-08. 'region' is the label most rows use; 'also_seen' lists other labels the team used.",
+ "countries": {
+  "Albania": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Algeria": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 63
+  },
+  "Angola": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 30
+  },
+  "Australia": {
+   "region": "ANZ",
+   "also_seen": {},
+   "rows": 16505
+  },
+  "Austria": {
+   "region": "BAN",
+   "also_seen": {
+    "DACH": 348
+   },
+   "rows": 885
+  },
+  "Azerbaijan": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 11
+  },
+  "Bahrain": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 386
+  },
+  "Bangladesh": {
+   "region": "South Asia",
+   "also_seen": {},
+   "rows": 31
+  },
+  "Belgium": {
+   "region": "BAN",
+   "also_seen": {},
+   "rows": 1812
+  },
+  "Benin": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 11
+  },
+  "Bosnia and Herzegovina": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 7
+  },
+  "Botswana": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 21
+  },
+  "Brunei Darussalam": {
+   "region": "SEA",
+   "also_seen": {},
+   "rows": 2
+  },
+  "Bulgaria": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 8
+  },
+  "Burkina Faso": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 3
+  },
+  "Burundi": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Cambodia": {
+   "region": "SEA",
+   "also_seen": {},
+   "rows": 50
+  },
+  "Cameroon": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 26
+  },
+  "Canada": {
+   "region": "NA",
+   "also_seen": {},
+   "rows": 5856
+  },
+  "Cape Verde": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 2
+  },
+  "Chad": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 5
+  },
+  "China": {
+   "region": "East Asia",
+   "also_seen": {},
+   "rows": 153
+  },
+  "Congo": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 13
+  },
+  "Cote d'Ivoire": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 5
+  },
+  "Croatia": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 3
+  },
+  "Cyprus": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 5
+  },
+  "Czech Republic": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 17
+  },
+  "Democratic Republic of the Congo": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Denmark": {
+   "region": "BAN",
+   "also_seen": {},
+   "rows": 1238
+  },
+  "Egypt": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 3820
+  },
+  "Equatorial Guinea": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Estonia": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 7
+  },
+  "Ethiopia": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 16
+  },
+  "Faroe Islands": {
+   "region": "BAN",
+   "also_seen": {},
+   "rows": 3
+  },
+  "Finland": {
+   "region": "BAN",
+   "also_seen": {
+    "FSE": 1
+   },
+   "rows": 831
+  },
+  "France": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 13976
+  },
+  "Gabon": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 6
+  },
+  "Germany": {
+   "region": "DACH",
+   "also_seen": {},
+   "rows": 12133
+  },
+  "Ghana": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 85
+  },
+  "Greece": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 23
+  },
+  "Guinea": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 5
+  },
+  "Hong Kong": {
+   "region": "East Asia",
+   "also_seen": {},
+   "rows": 544
+  },
+  "Hungary": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 23
+  },
+  "Iceland": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 8
+  },
+  "India": {
+   "region": "South Asia",
+   "also_seen": {
+    "MEA": 1
+   },
+   "rows": 5629
+  },
+  "Indonesia": {
+   "region": "SEA",
+   "also_seen": {},
+   "rows": 41213
+  },
+  "Iran": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 80
+  },
+  "Iraq": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 55
+  },
+  "Ireland": {
+   "region": "UKI",
+   "also_seen": {},
+   "rows": 1869
+  },
+  "Isle of Man": {
+   "region": "UKI",
+   "also_seen": {},
+   "rows": 3
+  },
+  "Israel": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 894
+  },
+  "Italy": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 2927
+  },
+  "Japan": {
+   "region": "East Asia",
+   "also_seen": {},
+   "rows": 46
+  },
+  "Jordan": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 433
+  },
+  "Kazakhstan": {
+   "region": "Central Asia",
+   "also_seen": {},
+   "rows": 2
+  },
+  "Kenya": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 811
+  },
+  "Kuwait": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 750
+  },
+  "Latvia": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Lebanon": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 363
+  },
+  "Lesotho": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 5
+  },
+  "Liberia": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 4
+  },
+  "Libya": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 2
+  },
+  "Lithuania": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 2
+  },
+  "Luxembourg": {
+   "region": "FSE",
+   "also_seen": {
+    "BAN": 14
+   },
+   "rows": 140
+  },
+  "Macedonia": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 3
+  },
+  "Madagascar": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 11
+  },
+  "Malawi": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 12
+  },
+  "Malaysia": {
+   "region": "SEA",
+   "also_seen": {},
+   "rows": 77595
+  },
+  "Maldives": {
+   "region": "South Asia",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Mali": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 8
+  },
+  "Malta": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 12
+  },
+  "Mauritius": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 54
+  },
+  "Mexico": {
+   "region": "NA",
+   "also_seen": {},
+   "rows": 42
+  },
+  "Moldova": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Monaco": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Mongolia": {
+   "region": "East Asia",
+   "also_seen": {},
+   "rows": 4
+  },
+  "Montenegro": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Morocco": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 309
+  },
+  "Myanmar": {
+   "region": "SEA",
+   "also_seen": {},
+   "rows": 12
+  },
+  "Namibia": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 22
+  },
+  "Netherlands": {
+   "region": "BAN",
+   "also_seen": {},
+   "rows": 4594
+  },
+  "New Zealand": {
+   "region": "ANZ",
+   "also_seen": {},
+   "rows": 1576
+  },
+  "Niger": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Nigeria": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 1238
+  },
+  "Norway": {
+   "region": "BAN",
+   "also_seen": {
+    "FSE": 2
+   },
+   "rows": 346
+  },
+  "Oman": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 352
+  },
+  "Pakistan": {
+   "region": "West Asia",
+   "also_seen": {},
+   "rows": 29
+  },
+  "Palestine": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 8
+  },
+  "Philippines": {
+   "region": "SEA",
+   "also_seen": {},
+   "rows": 42801
+  },
+  "Poland": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 152
+  },
+  "Portugal": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 468
+  },
+  "Qatar": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 834
+  },
+  "Romania": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 53
+  },
+  "Russia": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 100
+  },
+  "Rwanda": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 24
+  },
+  "Réunion": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Saudi Arabia": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 4101
+  },
+  "Senegal": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 18
+  },
+  "Serbia": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 3
+  },
+  "Seychelles": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 2
+  },
+  "Sierra Leone": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 6
+  },
+  "Singapore": {
+   "region": "SEA",
+   "also_seen": {},
+   "rows": 212738
+  },
+  "Slovenia": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 5
+  },
+  "Somalia": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 2
+  },
+  "South Africa": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 4688
+  },
+  "South Korea": {
+   "region": "East Asia",
+   "also_seen": {},
+   "rows": 2
+  },
+  "South Sudan": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Spain": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 2166
+  },
+  "Sri Lanka": {
+   "region": "South Asia",
+   "also_seen": {},
+   "rows": 10
+  },
+  "Sudan": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 22
+  },
+  "Sweden": {
+   "region": "BAN",
+   "also_seen": {},
+   "rows": 1139
+  },
+  "Switzerland": {
+   "region": "DACH",
+   "also_seen": {},
+   "rows": 2694
+  },
+  "Syria": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 18
+  },
+  "Taiwan": {
+   "region": "East Asia",
+   "also_seen": {},
+   "rows": 92
+  },
+  "Tanzania": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 101
+  },
+  "Thailand": {
+   "region": "SEA",
+   "also_seen": {},
+   "rows": 50458
+  },
+  "Tunisia": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 133
+  },
+  "Turkey": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 992
+  },
+  "Uganda": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 62
+  },
+  "Ukraine": {
+   "region": "FSE",
+   "also_seen": {},
+   "rows": 8
+  },
+  "United Arab Emirates": {
+   "region": "MEA",
+   "also_seen": {},
+   "rows": 7754
+  },
+  "United Kingdom": {
+   "region": "UKI",
+   "also_seen": {},
+   "rows": 31267
+  },
+  "United States": {
+   "region": "NA",
+   "also_seen": {},
+   "rows": 298826
+  },
+  "Uzbekistan": {
+   "region": "Central Asia",
+   "also_seen": {},
+   "rows": 1
+  },
+  "Vietnam": {
+   "region": "SEA",
+   "also_seen": {},
+   "rows": 24081
+  },
+  "Yemen": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 10
+  },
+  "Zambia": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 50
+  },
+  "Zimbabwe": {
+   "region": "Africa",
+   "also_seen": {},
+   "rows": 39
+  }
+ }
+}

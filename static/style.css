@@ -809,3 +809,38 @@ body { align-items: flex-start; }
 .cat-Unreachable { background: #7030A0; }
 .cat-Invalid { background: #FFC000; }
 .text-center { text-align: center; }
+
+/* AI checklists */
+.checklist-table { width: 100%; border-collapse: collapse; margin-top: 0.6rem; font-size: 0.9rem; }
+.checklist-table td { padding: 0.45rem 0.5rem; border-top: 1px solid var(--border-color, rgba(255,255,255,0.1)); vertical-align: top; }
+.checklist-table td:first-child { width: 28%; font-weight: 600; }
+.checklist-table .sub { margin-top: 0.35rem; margin-left: 1.6rem; display: block; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.6rem; }
+textarea.text-input { resize: vertical; font-family: inherit; }
+
+/* Auto-Unzip */
+.gate-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+.gate-card { border-radius: 14px; padding: 1rem; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color, rgba(255,255,255,0.12)); display: flex; flex-direction: column; gap: 0.5rem; }
+.gate-card h3 { margin: 0; font-size: 1.05rem; }
+.gate-card p { margin: 0; font-size: 0.88rem; color: var(--text-secondary, #cbd5e1); }
+.gate-num { font-size: 2rem; font-weight: 800; line-height: 1; }
+.gate-1 .gate-num, .gate-1 .gate-label { color: #ef4444; }
+.gate-2 .gate-num, .gate-2 .gate-label { color: #f97316; }
+.gate-3 .gate-num, .gate-3 .gate-label { color: #fbbf24; }
+.gate-label { font-weight: 600; }
+.gate-card .btn { margin-top: auto; }
+.upload-inline { display: block; font-size: 0.82rem; color: var(--text-muted, #94a3b8); margin-top: 0.35rem; }
+.progress-bar { height: 8px; border-radius: 6px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.progress-bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #ef4444, #f97316, #fbbf24); transition: width 0.3s; }
+.status-OK { color: #22c55e; } .status-Warning { color: #fbbf24; } .status-Error { color: #ef4444; } .status-Skipped { color: #94a3b8; }
+@media (max-width: 900px) { .gate-grid, .grid-3 { grid-template-columns: 1fr; } }
+
+/* Gem prompts */
+.gems-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 0.5rem 0 1rem; flex-wrap: wrap; }
+.gem-card { border-radius: 14px; padding: 1rem; margin-bottom: 1rem; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color, rgba(255,255,255,0.12)); }
+.gem-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.6rem; }
+.gem-head h3 { margin: 0 0 0.2rem; font-size: 1.05rem; }
+.gem-head p { margin: 0; font-size: 0.85rem; }
+.gem-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
+.gem-items { width: 100%; margin: 0.35rem 0 0.6rem; }
+.gem-text { white-space: pre-wrap; word-wrap: break-word; max-height: 320px; overflow: auto; margin: 0; padding: 0.8rem; border-radius: 10px; background: rgba(0,0,0,0.25); font-size: 0.82rem; line-height: 1.45; user-select: all; }

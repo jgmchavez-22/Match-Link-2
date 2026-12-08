@@ -72,3 +72,4 @@ research_cache.tmp
 # Local settings (company database link + token)
 matchlink_config.json
 apps_script/*.local.gs
+output/

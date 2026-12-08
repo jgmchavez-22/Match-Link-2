@@ -22,7 +22,7 @@
                 <i class="fa-solid fa-wand-magic-sparkles logo-icon"></i>
                 <span class="logo-text">Match<span>Link</span> <span class="version-pill">2</span></span>
             </div>
-            <p class="tagline">All-in-one formatter: standardized company names, auto Company IDs, employee size, turnover &amp; industry, online lookup for blanks, the classic Cleaned Name / Left 25 / 15 / 10 helpers, and the EOC Break end-of-campaign report</p>
+            <p class="tagline">All-in-one formatter: standardized company names, auto Company IDs, employee size, turnover &amp; industry, online lookup for blanks, contact verification, job title screening, the classic Cleaned Name / Left 25 / 15 / 10 helpers, the EOC Break report, and Auto-Unzip for raw zips</p>
         </header>
 
         <main class="main-content">
@@ -37,6 +37,12 @@
                     </button>
                     <button class="toggle-btn" id="mode-eoc" type="button">
                         <i class="fa-solid fa-flag-checkered"></i> EOC Break
+                    </button>
+                    <button class="toggle-btn" id="mode-raw" type="button">
+                        <i class="fa-solid fa-file-zipper"></i> Auto-Unzip
+                    </button>
+                    <button class="toggle-btn" id="mode-gems" type="button">
+                        <i class="fa-solid fa-gem"></i> Gem Prompts
                     </button>
                 </div>
                 <p class="section-desc" id="mode-desc">Upload a lot (CSV/Excel) or paste company names. MatchLink 2 standardizes names, assigns Company IDs, bands employee size and turnover to the locked brackets, standardizes industry, can look up blanks online, cleans contacts, and flags anything unclear for human review.</p>
@@ -141,6 +147,25 @@
                             <p class="slider-desc">0 turns near-match detection off.</p>
                         </div>
                     </div>
+                    <div class="research-box format-only" id="checklist-box">
+                        <strong><i class="fa-solid fa-list-check text-indigo"></i> AI Checklists &amp; Gems</strong>
+                        <table class="checklist-table">
+                            <tr><td>Contact Verification</td><td><label class="checkbox-label"><input type="checkbox" id="chk-verify" checked><span>Check emails &amp; LinkedIn, flag unclear rows</span></label>
+                                <label class="checkbox-label sub"><input type="checkbox" id="chk-verify-mx"><span>Also confirm each email domain has a mail server <span class="muted">(internet)</span></span></label></td></tr>
+                            <tr><td>Master List Cleanup</td><td class="muted">Removes DNCs &amp; dupes in the standard format: use the <strong>Auto-Unzip</strong> tab (works on one master list too)</td></tr>
+                            <tr><td>Job Title Screener</td><td><label class="checkbox-label"><input type="checkbox" id="chk-titles"><span>Sort titles into Target / Not target / Review <span class="muted">(titles never changed)</span></span></label>
+                                <details id="title-lists" class="sub"><summary class="muted">Title lists <span id="title-lists-info"></span></summary>
+                                    <div class="grid-3">
+                                        <div class="form-group"><label for="ta-approved">Approved exact titles <span class="muted">(VLOOKUP list, one per line; Assistant / Deputy versions count too)</span></label><textarea id="ta-approved" class="text-input" rows="6"></textarea></div>
+                                        <div class="form-group"><label for="ta-excluded">Excluded keywords</label><textarea id="ta-excluded" class="text-input" rows="6"></textarea></div>
+                                        <div class="form-group"><label for="ta-target">Target keywords <span class="muted">(optional)</span></label><textarea id="ta-target" class="text-input" rows="6"></textarea></div>
+                                    </div>
+                                    <button type="button" class="btn btn-secondary" id="btn-save-titles"><i class="fa-solid fa-floppy-disk"></i> <span>Save lists</span></button> <span class="muted" id="titles-saved"></span>
+                                </details></td></tr>
+                            <tr><td>Company Revenue Finder</td><td class="muted">Turnover (Std): 5 fixed tiers ($250M&ndash;$100B+). Map the Turnover column; blanks can be researched below. The Gem prompt is in the <strong>Gem Prompts</strong> tab.</td></tr>
+                            <tr><td>Company Size Finder</td><td class="muted">Employee Size (Std): 8 bands, with a source link for every researched value. The Gem prompt is in the <strong>Gem Prompts</strong> tab.</td></tr>
+                        </table>
+                    </div>
                     <div class="research-box format-only" id="db-box">
                         <div class="db-head">
                             <strong><i class="fa-solid fa-database text-indigo"></i> Company Database (Google Sheet)</strong>
@@ -206,6 +231,82 @@
                         <i class="fa-solid fa-bolt"></i>
                     </button>
                 </div>
+                </div>
+
+
+
+                <!-- Gem Prompts: copy-paste prompts from GAB's GEM MASTERLIST -->
+                <div id="gems-panel" class="hidden">
+                    <div class="gems-toolbar">
+                        <span class="muted" id="gems-source"></span>
+                        <a class="btn btn-secondary" href="/api/gems/all.md" download><i class="fa-solid fa-file-arrow-down"></i> <span>Download all (.md)</span></a>
+                    </div>
+                    <div id="gems-list"></div>
+                </div>
+
+                <!-- Auto-Unzip: raw zips -> Master List -->
+                <div id="raw-panel" class="hidden">
+                    <div class="config-box">
+                        <div class="params-header"><i class="fa-solid fa-folder-tree text-indigo"></i><h3>Inputs</h3></div>
+                        <div class="grid-2">
+                            <div class="form-group">
+                                <label for="raw-folders">Raw file folders <span class="required">*</span> <span class="muted">(one per line; zips and CSVs inside are found automatically)</span></label>
+                                <textarea id="raw-folders" class="text-input" rows="4" placeholder="D:\Raw File_2026\Incall - Jan to May 2026 Campaigns&#10;D:\Raw File_2026\SAP Raw&#10;D:\Raw File_2026\All Other Campaigns"></textarea>
+                                <label class="upload-inline">or upload zips / CSVs <input type="file" id="raw-upload" multiple accept=".zip,.csv,.xlsx,.xls"></label>
+                            </div>
+                            <div class="form-group">
+                                <label for="raw-master">Current master list(s) <span class="muted">(optional; their rows win ties when merging)</span></label>
+                                <textarea id="raw-master" class="text-input" rows="2" placeholder="D:\Masterlists\G9 MASTERLIST ASIA.xlsx"></textarea>
+                                <label class="upload-inline">or upload <input type="file" id="raw-master-upload" multiple accept=".zip,.csv,.xlsx,.xls"></label>
+                                <label for="raw-dnc" style="margin-top:0.6rem;">DNC list(s) <span class="muted">(optional; matched by email or phone)</span></label>
+                                <textarea id="raw-dnc" class="text-input" rows="1" placeholder="D:\DNC\Fervent - DNC List (NEW).xlsx"></textarea>
+                                <label class="upload-inline">or upload <input type="file" id="raw-dnc-upload" multiple accept=".zip,.csv,.xlsx,.xls"></label>
+                            </div>
+                        </div>
+                        <div class="grid-2">
+                            <label class="checkbox-label"><input type="checkbox" id="raw-keep-latest" checked><span>Keep only the latest record per Contact ID</span></label>
+                            <label class="checkbox-label"><input type="checkbox" id="raw-std-co" checked><span>Standardize company names (PTE. LTD. &rarr; PTE LTD)</span></label>
+                            <label class="checkbox-label"><input type="checkbox" id="raw-phones" checked><span>Validate phones per country (dialer format)</span></label>
+                            <label class="checkbox-label"><input type="checkbox" id="raw-drop" checked><span>Drop contacts with no phone or no name/email</span></label>
+                            <label class="checkbox-label"><input type="checkbox" id="raw-dayfirst"><span>Dates are day-first (31/12/2026)</span></label>
+                            <label class="checkbox-label"><input type="checkbox" id="raw-dnc-remove"><span>Remove DNC contacts <span class="muted">(off = keep, marked DNC)</span></span></label>
+                        </div>
+                    </div>
+
+                    <div class="gate-grid">
+                        <div class="gate-card gate-1">
+                            <div class="gate-num">01</div><h3>Scan &amp; Check Files</h3>
+                            <p>Audit every zip across the folders and verify columns.</p>
+                            <p class="gate-label">Gate: Safe read-only audit</p>
+                            <button class="btn btn-primary" id="raw-scan"><span>Run scan</span><i class="fa-solid fa-magnifying-glass"></i></button>
+                        </div>
+                        <div class="gate-card gate-2">
+                            <div class="gate-num">02</div><h3>Auto-Unzip &amp; Clean</h3>
+                            <p>Unzip CSVs, standardize regions/fields, keep latest records, merge and screen DNCs in memory.</p>
+                            <p class="gate-label">Gate: Dry-run test (no live risk)</p>
+                            <button class="btn btn-primary" id="raw-dry" disabled><span>Run dry run</span><i class="fa-solid fa-flask"></i></button>
+                        </div>
+                        <div class="gate-card gate-3">
+                            <div class="gate-num">03</div><h3>Merge &amp; Feed Part B</h3>
+                            <p>Write the Master List, DNC file, report and manifest to the storage folder.</p>
+                            <div class="form-group"><label for="raw-output">Output folder <span class="muted">(Synology share, Drive/GCS sync folder; blank = ./output)</span></label>
+                                <input type="text" id="raw-output" class="text-input" placeholder="\\NAS\PartB\masterlist"></div>
+                            <label class="checkbox-label"><input type="checkbox" id="raw-xlsx"><span>Also write an Excel copy <span class="muted">(slow above ~100k rows)</span></span></label>
+                            <p class="gate-label">Gate: Production rollout</p>
+                            <button class="btn btn-success" id="raw-prod" disabled><span>Run production</span><i class="fa-solid fa-rocket"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="hidden" id="raw-progress-box">
+                        <div class="progress-bar"><div id="raw-progress"></div></div>
+                        <p class="slider-desc" id="raw-message"></p>
+                    </div>
+                    <div class="hidden" id="raw-results">
+                        <h3 class="preview-title" id="raw-results-title"></h3>
+                        <div class="metrics-grid" id="raw-metrics"></div>
+                        <div id="raw-downloads" class="action-footer justify-center"></div>
+                        <div class="table-scroll"><table class="preview-table" id="raw-table"></table></div>
+                    </div>
                 </div>
 
                 <!-- EOC Break (End of Campaign report) -->
@@ -336,5 +437,6 @@
 
     <script src="static/app.js"></script>
     <script src="static/eoc.js"></script>
+    <script src="static/rawfeed.js"></script>
 </body>
 </html>

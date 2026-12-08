@@ -23,7 +23,7 @@ from .research import (
     research_companies,
 )
 
-__version__ = "2.2.0"
+__version__ = "2.3.0"
 
 __all__ = [
     "EMPLOYEE_BANDS",

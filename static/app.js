@@ -9,6 +9,13 @@ const el = {
     modeFormat: $('mode-format'),
     modeClassic: $('mode-classic'),
     modeEoc: $('mode-eoc'),
+    modeRaw: $('mode-raw'),
+    modeGems: $('mode-gems'),
+    gemsPanel: $('gems-panel'),
+    rawPanel: $('raw-panel'),
+    chkVerify: $('chk-verify'),
+    chkVerifyMx: $('chk-verify-mx'),
+    chkTitles: $('chk-titles'),
     mlPanel: $('ml-panel'),
     eocPanel: $('eoc-panel'),
     modeDesc: $('mode-desc'),
@@ -90,10 +97,27 @@ document.addEventListener('DOMContentLoaded', () => {
 function applyMode() {
     const fmt = state.mode === 'format';
     const isEoc = state.mode === 'eoc';
+    const isRaw = state.mode === 'raw';
+    const isGems = state.mode === 'gems';
+    el.modeGems.classList.toggle('active', isGems);
+    el.gemsPanel.classList.toggle('hidden', !isGems);
+    el.modeRaw.classList.toggle('active', isRaw);
+    el.rawPanel.classList.toggle('hidden', !isRaw);
     el.modeFormat.classList.toggle('active', fmt);
     el.modeClassic.classList.toggle('active', state.mode === 'classic');
     el.modeEoc.classList.toggle('active', isEoc);
-    el.mlPanel.classList.toggle('hidden', isEoc);
+    el.mlPanel.classList.toggle('hidden', isEoc || isRaw || isGems);
+    if (isGems) {
+        el.eocPanel.classList.add('hidden');
+        el.rawPanel.classList.add('hidden');
+        el.modeDesc.textContent = 'Gem Prompts: the team prompts from GAB\'s GEM MASTERLIST. Copy one into Gemini, ChatGPT or Claude, or download it as a .md file. Paste your company list first and it is put in the right place.';
+        return;
+    }
+    if (isRaw) {
+        el.eocPanel.classList.add('hidden');
+        el.modeDesc.textContent = 'Auto-Unzip: point at the raw-file folders (or upload zips). 01 audits every zip read-only, 02 unzips, cleans, keeps the latest records, merges duplicates and screens DNCs as a dry run, and 03 writes one clean Master List to your storage folder (Synology or a GCP sync folder).';
+        return;
+    }
     el.eocPanel.classList.toggle('hidden', !isEoc);
     if (isEoc) {
         el.modeDesc.textContent = 'EOC Break: load the finished campaign list (file or Google Sheet). Result codes are sorted into Cleansed, Do Not Call, Unreachable and Invalid, you can reclassify any code, and you get the End of Campaign Report workbook with a SUMMARY and one tab per category.';
@@ -221,6 +245,8 @@ function setupListeners() {
     el.modeFormat.addEventListener('click', () => { state.mode = 'format'; applyMode(); });
     el.modeClassic.addEventListener('click', () => { state.mode = 'classic'; applyMode(); });
     el.modeEoc.addEventListener('click', () => { state.mode = 'eoc'; applyMode(); });
+    el.modeRaw.addEventListener('click', () => { state.mode = 'raw'; applyMode(); });
+    el.modeGems.addEventListener('click', () => { state.mode = 'gems'; applyMode(); });
 
     el.toggleFile.addEventListener('click', () => {
         state.inputMode = 'file';
@@ -289,6 +315,9 @@ async function run() {
             fd.append('research_providers', providers.join(','));
             fd.append('research_limit', el.inputResearchLimit.value);
             fd.append('use_database', el.chkDbUse.checked);
+            fd.append('verify_contacts', el.chkVerify.checked);
+            fd.append('verify_mx', el.chkVerifyMx.checked);
+            fd.append('screen_titles', el.chkTitles.checked);
             fd.append('save_to_database', el.chkDbSave.checked);
             fd.append('company_id_col', hasCols ? el.selId.value : '');
             fd.append('revenue_unit', el.selRevenueUnit.value);
@@ -352,6 +381,15 @@ function showResults(data, format) {
                 metric('Known in database', s.database_ids_reused.toLocaleString()),
                 metric('New to database', s.database_new_companies.toLocaleString()),
                 metric('Filled from database', s.database_fields_filled.toLocaleString()),
+            ] : []),
+            ...(s.emails_checked !== undefined ? [
+                metric('Emails to check', `${s.emails_to_check.toLocaleString()} of ${s.emails_checked.toLocaleString()}`, s.emails_to_check ? 'warn' : 'ok'),
+                metric('LinkedIn to check', `${s.linkedin_to_check.toLocaleString()} of ${s.linkedin_checked.toLocaleString()}`, s.linkedin_to_check ? 'warn' : 'ok'),
+            ] : []),
+            ...(s.titles_target !== undefined ? [
+                metric('Target titles', s.titles_target.toLocaleString(), 'ok'),
+                metric('Not target', s.titles_not_target.toLocaleString()),
+                metric('Titles to review', s.titles_review.toLocaleString(), s.titles_review ? 'warn' : ''),
             ] : []),
             metric('Contact duplicates', s.contact_duplicates.toLocaleString(), s.contact_duplicates ? 'warn' : ''),
             metric('DNC rows', s.dnc_rows.toLocaleString(), s.dnc_rows ? 'warn' : ''),
@@ -475,3 +513,81 @@ el.btnDbConnect.addEventListener('click', async () => {
         el.dbStatus.textContent = `Error: ${e.message}`;
     }
 });
+
+// ---- Job Title Screener lists ----
+(() => {
+    const ta = { approved: $('ta-approved'), excluded: $('ta-excluded'), target_keywords: $('ta-target') };
+    const info = $('title-lists-info');
+    const show = (d) => {
+        ta.approved.value = d.approved.join('\n');
+        ta.excluded.value = d.excluded.join('\n');
+        ta.target_keywords.value = d.target_keywords.join('\n');
+        info.textContent = `(${d.approved.length} approved titles, ${d.excluded.length} excluded, ${d.target_keywords.length} target keywords)`;
+    };
+    fetch('/api/title-lists').then((r) => r.json()).then(show).catch(() => {});
+    $('btn-save-titles').addEventListener('click', async () => {
+        const fd = new FormData();
+        Object.entries(ta).forEach(([k, node]) => fd.append(k, node.value));
+        const r = await fetch('/api/title-lists', { method: 'POST', body: fd });
+        if (r.ok) { show(await r.json()); $('titles-saved').textContent = 'Saved.'; }
+        else $('titles-saved').textContent = 'Could not save.';
+    });
+})();
+
+// ---- Gem Prompts (copy / download .md) ----
+(() => {
+    const list = $('gems-list');
+    if (!list) return;
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+    let placeholder = '';
+    const filled = (g, card) => {
+        const ta = card.querySelector('.gem-items');
+        const items = ta ? ta.value.split('\n').map((s) => s.trim()).filter(Boolean) : [];
+        return items.length ? g.text.replace(placeholder, items.join('\n')) : g.text;
+    };
+    async function copyText(text, btn) {
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch {
+            const t = document.createElement('textarea');
+            t.value = text; document.body.appendChild(t); t.select();
+            document.execCommand('copy'); t.remove();
+        }
+        const label = btn.querySelector('span');
+        const old = label.textContent;
+        label.textContent = 'Copied';
+        setTimeout(() => { label.textContent = old; }, 1500);
+    }
+    function download(name, text) {
+        const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+        const a = document.createElement('a');
+        a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    fetch('/api/gems').then((r) => r.json()).then((d) => {
+        placeholder = d.placeholder;
+        $('gems-source').textContent = `From ${d.source}`;
+        list.innerHTML = d.gems.map((g) => `
+            <div class="gem-card" data-id="${esc(g.id)}">
+                <div class="gem-head">
+                    <div><h3>${esc(g.title)}</h3><p class="muted">${esc(g.note)}</p></div>
+                    <div class="gem-actions">
+                        <button type="button" class="btn btn-primary gem-copy"><i class="fa-solid fa-copy"></i> <span>Copy</span></button>
+                        <button type="button" class="btn btn-secondary gem-dl"><i class="fa-solid fa-download"></i> <span>.md</span></button>
+                    </div>
+                </div>
+                ${g.has_placeholder ? `<label class="muted">Your companies / domains <span>(optional, one per line; goes where the prompt says “Insert Your List”)</span></label>
+                <textarea class="text-input gem-items" rows="3" placeholder="apex.com&#10;Zeta Corp"></textarea>` : ''}
+                <pre class="gem-text">${esc(g.text)}</pre>
+            </div>`).join('');
+        d.gems.forEach((g) => {
+            const card = list.querySelector(`.gem-card[data-id="${g.id}"]`);
+            card.querySelector('.gem-copy').addEventListener('click', (e) => copyText(filled(g, card), e.currentTarget));
+            card.querySelector('.gem-dl').addEventListener('click', () => download(g.filename, filled(g, card)));
+            const ta = card.querySelector('.gem-items');
+            if (ta) ta.addEventListener('input', () => { card.querySelector('.gem-text').textContent = filled(g, card); });
+        });
+    }).catch(() => { list.textContent = 'Could not load the prompts.'; });
+})();

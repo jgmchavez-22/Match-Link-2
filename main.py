@@ -17,6 +17,10 @@ import asyncio
 import io
 import json
 import math
+import os
+import re
+import tempfile
+import threading
 import time
 import uuid
 import zipfile
@@ -25,19 +29,22 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from matchlink import (
     FormatOptions,
     detect_columns,
     eoc,
+    gems,
     get_column_letter,
+    rawfeed,
     run_pipeline,
 )
 from matchlink import __version__ as ML_VERSION
+from matchlink.checklists import DEFAULT_EXCLUDED, TitleScreener, parse_list
 from matchlink.ids import load_registry_rows
 from matchlink.names import clean_company_name, standardize_legal_suffixes
 from matchlink.research import claude_configured
@@ -56,6 +63,19 @@ def load_config() -> dict[str, Any]:
 
 def save_config(cfg: dict[str, Any]) -> None:
     CONFIG_PATH.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+
+def get_title_lists() -> dict[str, list[str]]:
+    t = load_config().get("title_lists") or {}
+    return {
+        "approved": list(t.get("approved", [])),
+        "excluded": list(t.get("excluded", DEFAULT_EXCLUDED)),
+        "target_keywords": list(t.get("target_keywords", [])),
+    }
+
+
+def get_title_screener() -> TitleScreener:
+    return TitleScreener(**get_title_lists())
 
 
 def get_database() -> SheetDatabase | None:
@@ -314,6 +334,57 @@ def _db_status(db: SheetDatabase | None) -> dict[str, Any]:
     }
 
 
+@app.get("/api/gems")
+async def api_gems() -> dict[str, Any]:
+    """The copy-paste Gem prompts (GAB's GEM MASTERLIST)."""
+    return {
+        "source": gems.SOURCE,
+        "placeholder": gems.PLACEHOLDER,
+        "gems": gems.list_gems(),
+    }
+
+
+@app.get("/api/gems/{filename}")
+async def api_gem_download(filename: str, items: str = "") -> Response:
+    """Download one prompt as <id>.md (optional `items` fills the list), or all.md."""
+    gem_id = filename.removesuffix(".md")
+    if gem_id == "all":
+        text, name = gems.all_markdown(), "gem_prompts.md"
+    else:
+        try:
+            text = gems.fill(gems.get_text(gem_id), items)
+        except KeyError:
+            raise HTTPException(404, "Unknown prompt") from None
+        name = f"{gem_id}.md"
+    return Response(
+        text.encode("utf-8"),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@app.get("/api/title-lists")
+async def api_title_lists() -> dict[str, Any]:
+    return get_title_lists()
+
+
+@app.post("/api/title-lists")
+async def api_title_lists_save(
+    approved: str = Form(""),
+    excluded: str = Form(""),
+    target_keywords: str = Form(""),
+) -> dict[str, Any]:
+    """Save the Job Title Screener lists (one entry per line)."""
+    cfg = load_config()
+    cfg["title_lists"] = {
+        "approved": parse_list(approved),
+        "excluded": parse_list(excluded),
+        "target_keywords": parse_list(target_keywords),
+    }
+    save_config(cfg)
+    return get_title_lists()
+
+
 @app.get("/api/database")
 async def api_database_status() -> dict[str, Any]:
     return _db_status(get_database())
@@ -432,6 +503,9 @@ async def api_format(
     research_limit: int = Form(25),
     use_database: bool = Form(True),
     save_to_database: bool = Form(True),
+    verify_contacts: bool = Form(False),
+    verify_mx: bool = Form(False),
+    screen_titles: bool = Form(False),
     registry_file: UploadFile | None = File(None),
 ) -> dict[str, Any]:
     try:
@@ -469,6 +543,9 @@ async def api_format(
             research_providers=[x for x in research_providers.split(",") if x.strip()],
             research_limit=max(0, min(500, int(research_limit))),
             research_cache_path=RESEARCH_CACHE,
+            verify_contacts=verify_contacts,
+            verify_mx=verify_contacts and verify_mx,
+            title_screener=get_title_screener() if screen_titles else None,
         )
         # Online research can take a while; keep the server responsive.
         db = get_database() if use_database else None
@@ -788,6 +865,205 @@ async def api_download(download_id: str) -> StreamingResponse:
         media_type=media,
         headers={"Content-Disposition": f"attachment; filename={fname}"},
     )
+
+
+# ---------------------------------------------------------------------------
+# Auto-Unzip (raw Incall zips -> Master List), run as background jobs
+# ---------------------------------------------------------------------------
+
+UPLOAD_ROOT = Path(tempfile.gettempdir()) / "matchlink2_uploads"
+DEFAULT_OUTPUT = Path(__file__).resolve().parent / "output"
+RAW_JOBS: OrderedDict[str, dict[str, Any]] = OrderedDict()
+_RAW_LOCK = threading.Lock()
+_LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
+
+
+def _local_paths_allowed(request: Request) -> bool:
+    """Server folders can be read/written only by the person at this computer."""
+    if os.environ.get("MATCHLINK_ALLOW_LOCAL_PATHS") == "1":
+        return True
+    host = request.client.host if request.client else ""
+    return host in _LOCAL_HOSTS
+
+
+def _split_paths(text: str) -> list[str]:
+    return [ln.strip().strip('"') for ln in (text or "").splitlines() if ln.strip()]
+
+
+def _check_paths(request: Request, paths: list[str]) -> None:
+    if _local_paths_allowed(request):
+        return
+    root = UPLOAD_ROOT.resolve()
+    for p in paths:
+        if root not in Path(p).resolve().parents and Path(p).resolve() != root:
+            raise HTTPException(
+                403,
+                "Folder paths on the server can only be used from this computer. "
+                "Upload the files instead.",
+            )
+
+
+def _raw_options(form: dict[str, Any]) -> rawfeed.BuildOptions:
+    def flag(name: str, default: bool) -> bool:
+        v = form.get(name)
+        return default if v is None else str(v).lower() in ("1", "true", "on", "yes")
+
+    return rawfeed.BuildOptions(
+        dayfirst=flag("dayfirst", False),
+        keep_latest=flag("keep_latest", True),
+        standardize_companies=flag("standardize_companies", True),
+        validate_phones=flag("validate_phones", True),
+        drop_unusable=flag("drop_unusable", True),
+        dnc_action="remove" if form.get("dnc_action") == "remove" else "flag",
+        excel_copy=flag("excel_copy", False),
+    )
+
+
+def _run_raw_job(job_id: str) -> None:
+    job = RAW_JOBS[job_id]
+
+    def progress(p: float, msg: str) -> None:
+        job["progress"] = round(max(job["progress"], p), 3)
+        job["message"] = msg
+
+    try:
+        with _RAW_LOCK:  # one heavy job at a time
+            job["status"] = "running"
+            a = job["args"]
+            if job["step"] == "scan":
+                res = rawfeed.scan(
+                    a["raw"], a["master"], a["dnc"], a["options"].dayfirst, progress
+                )
+            else:
+                res = rawfeed.build(
+                    a["raw"],
+                    a["master"],
+                    a["dnc"],
+                    a["options"],
+                    write_dir=a["output_dir"] if job["step"] == "production" else None,
+                    progress=progress,
+                )
+            buf = io.BytesIO()
+            rawfeed.write_report(buf, res)
+            job["report"] = buf.getvalue()
+            job["result"] = res
+            job["status"] = "done"
+            job["progress"] = 1.0
+    except Exception as e:  # reported to the page
+        job["status"] = "error"
+        job["error"] = str(e)
+    finally:
+        job["finished"] = time.time()
+
+
+@app.post("/api/raw/upload")
+async def api_raw_upload(files: list[UploadFile] = File(...)) -> dict[str, Any]:
+    """Save uploaded zips / CSVs into a new folder; returns that folder's path."""
+    folder = UPLOAD_ROOT / uuid.uuid4().hex[:12]
+    folder.mkdir(parents=True, exist_ok=True)
+    names = []
+    for f in files:
+        name = re.sub(r"[^\w .()\-]", "_", Path(f.filename or "file").name)[:150]
+        (folder / name).write_bytes(await f.read())
+        names.append(name)
+    return {"path": str(folder), "files": names}
+
+
+@app.post("/api/raw/jobs")
+async def api_raw_start(request: Request) -> dict[str, Any]:
+    """Start step 'scan', 'dry_run' or 'production'."""
+    form = dict(await request.form())
+    step = str(form.get("step", ""))
+    if step not in ("scan", "dry_run", "production"):
+        raise HTTPException(400, "step must be scan, dry_run or production")
+    raw = _split_paths(str(form.get("raw", "")))
+    master = _split_paths(str(form.get("master", "")))
+    dnc = _split_paths(str(form.get("dnc", "")))
+    if not raw and not master:
+        raise HTTPException(400, "Add at least one raw folder (or a master list).")
+    _check_paths(request, raw + master + dnc)
+    for p in raw + master + dnc:
+        if not Path(p).exists():
+            raise HTTPException(400, f"Not found: {p}")
+    opts = _raw_options(form)
+    output_dir = ""
+    if step == "production":
+        output_dir = str(form.get("output_dir", "")).strip().strip('"')
+        if output_dir:
+            if not _local_paths_allowed(request):
+                raise HTTPException(
+                    403, "Only this computer can choose an output folder."
+                )
+        else:
+            output_dir = str(DEFAULT_OUTPUT)
+        # Gate: production only after a finished dry run on the same files and options
+        dry = RAW_JOBS.get(str(form.get("dry_run_job", "")))
+        if not dry or dry["step"] != "dry_run" or dry["status"] != "done":
+            raise HTTPException(409, "Run the dry run (step 02) first.")
+        current = await asyncio.to_thread(
+            rawfeed.fingerprint, {"raw": raw, "master": master, "dnc": dnc}
+        )
+        if dry["result"]["fingerprint"] != current:
+            raise HTTPException(
+                409, "The files changed since the dry run. Run it again."
+            )
+        if dry["args"]["options"] != opts:
+            raise HTTPException(409, "Options changed since the dry run. Run it again.")
+    job_id = uuid.uuid4().hex
+    RAW_JOBS[job_id] = {
+        "id": job_id,
+        "step": step,
+        "status": "queued",
+        "progress": 0.0,
+        "message": "Waiting to start",
+        "error": "",
+        "result": None,
+        "report": None,
+        "started": time.time(),
+        "finished": None,
+        "args": {
+            "raw": raw,
+            "master": master,
+            "dnc": dnc,
+            "options": opts,
+            "output_dir": output_dir,
+        },
+    }
+    while len(RAW_JOBS) > 30:
+        RAW_JOBS.popitem(last=False)
+    threading.Thread(target=_run_raw_job, args=(job_id,), daemon=True).start()
+    return {"job_id": job_id}
+
+
+@app.get("/api/raw/jobs/{job_id}")
+async def api_raw_job(job_id: str) -> dict[str, Any]:
+    job = RAW_JOBS.get(job_id)
+    if not job:
+        raise HTTPException(404, "Unknown job")
+    return {
+        k: job[k]
+        for k in ("id", "step", "status", "progress", "message", "error", "result")
+    }
+
+
+@app.get("/api/raw/jobs/{job_id}/file/{key}")
+async def api_raw_file(job_id: str, key: str):
+    job = RAW_JOBS.get(job_id)
+    if not job or job["status"] != "done":
+        raise HTTPException(404, "Not ready")
+    if key == "report":
+        name = {"scan": "scan_audit", "dry_run": "dry_run_report"}.get(
+            job["step"], "run_report"
+        )
+        return StreamingResponse(
+            io.BytesIO(job["report"]),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f'attachment; filename="{name}.xlsx"'},
+        )
+    path = (job["result"].get("outputs") or {}).get(key)
+    if not path or key == "folder" or not Path(path).is_file():
+        raise HTTPException(404, "No such output")
+    return FileResponse(path, filename=Path(path).name)
 
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"

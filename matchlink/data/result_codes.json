@@ -1,0 +1,716 @@
+{
+ "_source": "contact-consolidator config.json (higher order = better record)",
+ "columns": [
+  "RECORD ID",
+  "Campaign",
+  "Sr. No",
+  "Select",
+  "Contact ID",
+  "Result Code Type",
+  "Last Result Code",
+  "Country",
+  "Region",
+  "Phone 1",
+  "Phone 2",
+  "Phone 3",
+  "Phone 4",
+  "Linkedin",
+  "Company Name",
+  "First Name",
+  "Last Name",
+  "Full Name",
+  "Email",
+  "Alt Email",
+  "Job Title",
+  "Domain",
+  "Job Function",
+  "Employee Size",
+  "Turnover",
+  "Industry",
+  "Department",
+  "SMS Status",
+  "DNC List?"
+ ],
+ "result_code_priority": [
+  {
+   "order": 1,
+   "type": "DMC",
+   "name": "Rejected Registrations"
+  },
+  {
+   "order": 2,
+   "type": "DMC-CO",
+   "name": "TM Registration"
+  },
+  {
+   "order": 3,
+   "type": "DMC-CO",
+   "name": "TM Registration: 1"
+  },
+  {
+   "order": 4,
+   "type": "DMC-CO",
+   "name": "TM Registration: 2"
+  },
+  {
+   "order": 5,
+   "type": "DMC-CO",
+   "name": "Web Registration"
+  },
+  {
+   "order": 6,
+   "type": "DMC-CO",
+   "name": "TM Registration: 3"
+  },
+  {
+   "order": 7,
+   "type": "DMC-CO",
+   "name": "TM Registration: 4"
+  },
+  {
+   "order": 8,
+   "type": "DMC-CO",
+   "name": "TM Registration: 5"
+  },
+  {
+   "order": 9,
+   "type": "DMC-CO",
+   "name": "Web Registration: 1"
+  },
+  {
+   "order": 10,
+   "type": "DMC-CO",
+   "name": "Web Registration: 2"
+  },
+  {
+   "order": 11,
+   "type": "DMC-CO",
+   "name": "Web Registration: 3"
+  },
+  {
+   "order": 12,
+   "type": "DMC-CO",
+   "name": "Web Registration: 4"
+  },
+  {
+   "order": 13,
+   "type": "DMC-CO",
+   "name": "Web Registration: 5"
+  },
+  {
+   "order": 14,
+   "type": "DMC-CO",
+   "name": "Email Registration"
+  },
+  {
+   "order": 15,
+   "type": "DMC-CO",
+   "name": "Email Registration: 1"
+  },
+  {
+   "order": 16,
+   "type": "DMC-CO",
+   "name": "Email Registration: 2"
+  },
+  {
+   "order": 17,
+   "type": "DMC-CO",
+   "name": "Email Registration: 3"
+  },
+  {
+   "order": 18,
+   "type": "DMC-CO",
+   "name": "Email Registration: 4"
+  },
+  {
+   "order": 19,
+   "type": "DMC-CO",
+   "name": "Email Registration: 5"
+  },
+  {
+   "order": 20,
+   "type": "DMC",
+   "name": "Registered for Event"
+  },
+  {
+   "order": 21,
+   "type": "DMC-CO",
+   "name": "Attending"
+  },
+  {
+   "order": 22,
+   "type": "DMC-CO",
+   "name": "Profiled Thru Contact - Opt In"
+  },
+  {
+   "order": 23,
+   "type": "DMC-CO",
+   "name": "Profiled"
+  },
+  {
+   "order": 24,
+   "type": "DMC-CO",
+   "name": "Profiled - Validation"
+  },
+  {
+   "order": 25,
+   "type": "DMC-CO",
+   "name": "Profiled - IT at HQ"
+  },
+  {
+   "order": 26,
+   "type": "DMC-CO",
+   "name": "Profiled - No IT Department"
+  },
+  {
+   "order": 27,
+   "type": "DMC-CO",
+   "name": "Profiled - IT Outsourced"
+  },
+  {
+   "order": 28,
+   "type": "DMC-CO",
+   "name": "Contact Validated and Confirmed"
+  },
+  {
+   "order": 29,
+   "type": "DMC-CO",
+   "name": "Verified"
+  },
+  {
+   "order": 30,
+   "type": "DMC",
+   "name": "Rejected Leads"
+  },
+  {
+   "order": 31,
+   "type": "DMC-CO",
+   "name": "BANT"
+  },
+  {
+   "order": 32,
+   "type": "DMC-CO",
+   "name": "Non-BANT"
+  },
+  {
+   "order": 33,
+   "type": "DMC-CO",
+   "name": "Lead"
+  },
+  {
+   "order": 34,
+   "type": "DMC-CO",
+   "name": "Lead - Hot"
+  },
+  {
+   "order": 35,
+   "type": "DMC-CO",
+   "name": "Lead - Warm"
+  },
+  {
+   "order": 36,
+   "type": "DMC-CO",
+   "name": "Lead - Cold"
+  },
+  {
+   "order": 37,
+   "type": "DMC-CO",
+   "name": "Lead - Email"
+  },
+  {
+   "order": 38,
+   "type": "DMC-CO",
+   "name": "Lead - Phone"
+  },
+  {
+   "order": 39,
+   "type": "DMC-CO",
+   "name": "Lead - Demo"
+  },
+  {
+   "order": 40,
+   "type": "DMC",
+   "name": "Nurturing Lead"
+  },
+  {
+   "order": 41,
+   "type": "DMC",
+   "name": "KIV"
+  },
+  {
+   "order": 42,
+   "type": "DMC-CO",
+   "name": "Connected-Conversation"
+  },
+  {
+   "order": 43,
+   "type": "DMC-CO",
+   "name": "Completed Survey"
+  },
+  {
+   "order": 44,
+   "type": "DMC-CO",
+   "name": "Converted"
+  },
+  {
+   "order": 45,
+   "type": "DMC",
+   "name": "Converted w/o promo"
+  },
+  {
+   "order": 46,
+   "type": "DMC",
+   "name": "Already received the promo link"
+  },
+  {
+   "order": 47,
+   "type": "DMC-CO",
+   "name": "Keen to Register"
+  },
+  {
+   "order": 48,
+   "type": "DMC",
+   "name": "Keen to Register (Follow-up)"
+  },
+  {
+   "order": 49,
+   "type": "DMC",
+   "name": "KIV Registration"
+  },
+  {
+   "order": 50,
+   "type": "DMC",
+   "name": "Client Registration"
+  },
+  {
+   "order": 51,
+   "type": "DMC",
+   "name": "Client Registration: 1"
+  },
+  {
+   "order": 52,
+   "type": "DMC",
+   "name": "Client Registration: 2"
+  },
+  {
+   "order": 53,
+   "type": "DMC",
+   "name": "Client Registration: 3"
+  },
+  {
+   "order": 54,
+   "type": "DMC",
+   "name": "Client Registration: 4"
+  },
+  {
+   "order": 55,
+   "type": "DMC",
+   "name": "Client Registration: 5"
+  },
+  {
+   "order": 56,
+   "type": "Invalid",
+   "name": "Reseller / SI"
+  },
+  {
+   "order": 57,
+   "type": "DMC",
+   "name": "Cancelled Registrations"
+  },
+  {
+   "order": 58,
+   "type": "DMC",
+   "name": "Already Registered"
+  },
+  {
+   "order": 59,
+   "type": "DMC",
+   "name": "Not Attending"
+  },
+  {
+   "order": 60,
+   "type": "DMC",
+   "name": "Not Interested"
+  },
+  {
+   "order": 61,
+   "type": "DMC",
+   "name": "No Interest"
+  },
+  {
+   "order": 62,
+   "type": "DMC",
+   "name": "Undecided (Follow-up)"
+  },
+  {
+   "order": 63,
+   "type": "DMC",
+   "name": "Non-BANT (Nurture)"
+  },
+  {
+   "order": 64,
+   "type": "DMC",
+   "name": "Busy now (follow-up)"
+  },
+  {
+   "order": 65,
+   "type": "DMC",
+   "name": "Half-Profiled (Follow-up)"
+  },
+  {
+   "order": 66,
+   "type": "DMC",
+   "name": "Requested Call Back"
+  },
+  {
+   "order": 67,
+   "type": "DMC",
+   "name": "IT Outsourced"
+  },
+  {
+   "order": 68,
+   "type": "DMC",
+   "name": "Profiled - Not target contact"
+  },
+  {
+   "order": 69,
+   "type": "DMC",
+   "name": "Not Interested to profile"
+  },
+  {
+   "order": 70,
+   "type": "DMC",
+   "name": "Not target account type"
+  },
+  {
+   "order": 71,
+   "type": "DMC",
+   "name": "Declined to take Call"
+  },
+  {
+   "order": 72,
+   "type": "DMC",
+   "name": "Half-verified (follow-up)"
+  },
+  {
+   "order": 73,
+   "type": "DMC",
+   "name": "Not Interested to verify"
+  },
+  {
+   "order": 74,
+   "type": "DMC",
+   "name": "Send info (Logitech)"
+  },
+  {
+   "order": 75,
+   "type": "DMC",
+   "name": "Send info (follow-up)"
+  },
+  {
+   "order": 76,
+   "type": "DMC",
+   "name": "Interested but no Budget"
+  },
+  {
+   "order": 77,
+   "type": "DMC",
+   "name": "No requirement"
+  },
+  {
+   "order": 78,
+   "type": "DMC",
+   "name": "Already Purchased"
+  },
+  {
+   "order": 79,
+   "type": "DMC",
+   "name": "Already Purchased Competitor Product"
+  },
+  {
+   "order": 80,
+   "type": "DMC",
+   "name": "Engaged with partner"
+  },
+  {
+   "order": 81,
+   "type": "DMC",
+   "name": "Not Ready to talk to Reseller"
+  },
+  {
+   "order": 82,
+   "type": "DMC",
+   "name": "Half completed - Follow-up"
+  },
+  {
+   "order": 83,
+   "type": "DMC",
+   "name": "Will complete survey online"
+  },
+  {
+   "order": 84,
+   "type": "Unreachable",
+   "name": "Refused (Blocked by gatekeeper)"
+  },
+  {
+   "order": 85,
+   "type": "DMC",
+   "name": "Refused - Blocked by gatekeeper"
+  },
+  {
+   "order": 86,
+   "type": "Invalid",
+   "name": "Resigned, with replacement"
+  },
+  {
+   "order": 87,
+   "type": "Invalid",
+   "name": "Contact no longer with company"
+  },
+  {
+   "order": 88,
+   "type": "Invalid",
+   "name": "Resigned, no replacement"
+  },
+  {
+   "order": 89,
+   "type": "Callables",
+   "name": "No Answer"
+  },
+  {
+   "order": 90,
+   "type": "Non-DMC",
+   "name": "Below Emp Size Req"
+  },
+  {
+   "order": 91,
+   "type": "Invalid",
+   "name": "Wrong Number - All"
+  },
+  {
+   "order": 92,
+   "type": "Invalid",
+   "name": "Customer Service Hotline - Main + DID"
+  },
+  {
+   "order": 93,
+   "type": "Callables",
+   "name": "Call Back 10"
+  },
+  {
+   "order": 94,
+   "type": "Callables",
+   "name": "Call Back 9"
+  },
+  {
+   "order": 95,
+   "type": "Callables",
+   "name": "Call Back 8"
+  },
+  {
+   "order": 96,
+   "type": "Callables",
+   "name": "Call Back 7"
+  },
+  {
+   "order": 97,
+   "type": "Callables",
+   "name": "Call Back 6"
+  },
+  {
+   "order": 98,
+   "type": "Callables",
+   "name": "Call Back 5"
+  },
+  {
+   "order": 99,
+   "type": "Callables",
+   "name": "Call Back 4"
+  },
+  {
+   "order": 100,
+   "type": "Callables",
+   "name": "Call Back 3"
+  },
+  {
+   "order": 101,
+   "type": "Unreachable",
+   "name": "Maximum Call Attempts"
+  },
+  {
+   "order": 102,
+   "type": "Callables",
+   "name": "Call Back 2"
+  },
+  {
+   "order": 103,
+   "type": "Callables",
+   "name": "No Answer 2"
+  },
+  {
+   "order": 104,
+   "type": "Callables",
+   "name": "Call Back"
+  },
+  {
+   "order": 105,
+   "type": "Callables",
+   "name": "Chat - WhatsApp/SMS"
+  },
+  {
+   "order": 106,
+   "type": "Callables",
+   "name": "WhatsApp Audio"
+  },
+  {
+   "order": 107,
+   "type": "Invalid",
+   "name": "No number"
+  },
+  {
+   "order": 108,
+   "type": "Invalid",
+   "name": "Out of Business"
+  },
+  {
+   "order": 109,
+   "type": "Invalid",
+   "name": "Company closed down"
+  },
+  {
+   "order": 110,
+   "type": "Invalid",
+   "name": "Duplicate contact"
+  },
+  {
+   "order": 111,
+   "type": "Non-DMC",
+   "name": "Not Correct Contact"
+  },
+  {
+   "order": 112,
+   "type": "Invalid",
+   "name": "Duplicate company"
+  },
+  {
+   "order": 113,
+   "type": "Invalid",
+   "name": "Do not call"
+  },
+  {
+   "order": 114,
+   "type": "Invalid",
+   "name": "Do Not Call List"
+  },
+  {
+   "order": 115,
+   "type": "Invalid",
+   "name": "Duplicate Record"
+  },
+  {
+   "order": 116,
+   "type": "Unreachable",
+   "name": "Outstationed / Stationed overseas"
+  },
+  {
+   "order": 117,
+   "type": "Non-DMC",
+   "name": "Mainline/DID always engage"
+  },
+  {
+   "order": 118,
+   "type": "Non-DMC",
+   "name": "Gatecrasher"
+  },
+  {
+   "order": 119,
+   "type": "Invalid",
+   "name": "Wrong Number - Mobile + Main"
+  },
+  {
+   "order": 120,
+   "type": "Invalid",
+   "name": "Wrong Number - Main + DID"
+  },
+  {
+   "order": 121,
+   "type": "Invalid",
+   "name": "Wrong Number - Mobile + DID"
+  },
+  {
+   "order": 122,
+   "type": "Invalid",
+   "name": "Wrong Number - Main"
+  },
+  {
+   "order": 123,
+   "type": "Invalid",
+   "name": "Wrong Number - DID"
+  },
+  {
+   "order": 124,
+   "type": "Invalid",
+   "name": "Wrong Number - Mobile"
+  },
+  {
+   "order": 125,
+   "type": "Unreachable",
+   "name": "Mobile blocked"
+  },
+  {
+   "order": 126,
+   "type": "Invalid",
+   "name": "Customer Service Hotline - Main"
+  },
+  {
+   "order": 127,
+   "type": "Invalid",
+   "name": "Customer Service Hotline - DID"
+  },
+  {
+   "order": 128,
+   "type": "Invalid",
+   "name": "Phone Number Invalid"
+  },
+  {
+   "order": 129,
+   "type": "Invalid",
+   "name": "No such person"
+  },
+  {
+   "order": 130,
+   "type": "Non-DMC",
+   "name": "Remove from calling"
+  },
+  {
+   "order": 131,
+   "type": "DMC-CO",
+   "name": "Opt-In"
+  },
+  {
+   "order": 132,
+   "type": "DMC",
+   "name": "Opt-Out"
+  },
+  {
+   "order": 133,
+   "type": "Non-DMC",
+   "name": "Company Already a Lead"
+  },
+  {
+   "order": 134,
+   "type": "DMC",
+   "name": "KIV Lead"
+  },
+  {
+   "order": 135,
+   "type": "Non-DMC",
+   "name": "Do not call (max reg)"
+  },
+  {
+   "order": 136,
+   "type": "Non-DMC",
+   "name": "Do not call (exclusion)"
+  }
+ ]
+}

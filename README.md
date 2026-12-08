@@ -1,6 +1,6 @@
 # MatchLink 2 // All-in-One Formatter
 
-> One upload: standardized company names, auto-assigned Company IDs, employee size, turnover and industry standardized (with optional online lookup for blanks), cleaned contacts, review flags, and the original Match-Link `Cleaned Name` / `LEFT 25 / 15 / 10` helper columns. Plus **EOC Break**, the End of Campaign report.
+> One upload: standardized company names, auto-assigned Company IDs, employee size, turnover and industry standardized (with optional online lookup for blanks), cleaned contacts, review flags, and the original Match-Link `Cleaned Name` / `LEFT 25 / 15 / 10` helper columns, plus the **AI Checklists** (contact verification, job title screening). Also **EOC Break**, the End of Campaign report, and **Auto-Unzip**, which turns the raw Incall zips into one clean Master List.
 
 MatchLink 2 builds on [Match-Link](https://github.com/jgmchavez-22/Match-Link) and keeps every original feature. It also includes [EOC-Break-FRVNT](https://github.com/jgmchavez-22/EOC-Break-FRVNT) as the **EOC Break** mode. It adds the formatting steps from the G9 data-cleaning workflow proposal (Part A: UPDATING), so one lot comes out paste-ready for the masterlist and for the Part B database.
 
@@ -158,6 +158,46 @@ Try it with `samples/List FRVNT Wave 1 (demo).xlsx`. It is a messy, fictional 49
 
 ---
 
+## AI Checklists & Gems
+
+The five checklists the team runs today, and where each one lives in MatchLink 2. The checks are rule-based: no LinkedIn login or scraping, and no test emails are sent.
+
+| Checklist | In MatchLink 2 |
+|---|---|
+| **Contact Verification** (.md) | Formatter option **Check emails & LinkedIn**. Adds `Email Check` and `LinkedIn Check` columns (OK / Check / Invalid) and a review flag that says why. Email: format, personal domain (gmail…), role mailbox (info@, sales@…), email domain vs company domain or name, contact name vs email. Optional DNS lookup confirms the domain has a mail server; a timeout counts as unknown, not bad. LinkedIn: must be a `/in/` profile (company pages are Invalid), and the name should appear in the URL. |
+| **Master List Cleanup** (.md) | **Auto-Unzip** tab (below). It removes duplicates and screens DNCs in the standard Master List format, and works on one master list on its own. |
+| **Job Title Screener** (Gemini Gem) | Formatter option **Screen job titles**. Adds a `Title Screen` column: `Target (approved title)` for an exact match on the approved list (the VLOOKUP list), `Target (assistant/deputy of approved title)` for `Assistant X` / `Deputy X` when `X` is approved (the Gem's Deputy/Assistant rule; `Assistant to the CEO` is a support role and is not counted), `Not target (excluded: …)` for an excluded keyword (whole words: `intern` does not match `Internal`), `Target (keyword: …)`, or `Review`. The default excluded keywords are intern, student and retired. Edit the lists under **Title lists**; they are saved locally. **Job titles are never changed.** |
+| **Company Revenue Finder** | `Turnover (Std)`: the 5 fixed tiers ($250M–$100B+). Blanks can be researched online. |
+| **Company Size Finder** | `Employee Size (Std)`: the 8 bands. Every researched value carries its source link. |
+
+### Gem Prompts (copy & paste)
+
+The **Gem Prompts** tab holds the team prompts from *GAB's GEM MASTERLIST*: **Job Screener**, **Annual Revenue Estimator** and **Employee Size Estimator**. Each one has a **Copy** button and a **.md** download, and **Download all (.md)** saves them in one file. For the Revenue Estimator you can paste your companies/domains first; they go where the prompt says `[Insert Your List of Companies/Domains Here]`. The prompts live in [`matchlink/data/gems/`](matchlink/data/gems/); edit a file there to update a prompt. The revenue brackets and employee ranges in the prompts match `Turnover (Std)` and `Employee Size (Std)` exactly (a test checks this).
+
+---
+
+## Auto-Unzip (raw files → one Master List)
+
+Point it at the raw-file folders (or upload the zips). Zips are read in memory: nothing is extracted to disk. Three steps, each with its own gate:
+
+| Step | What happens | Gate |
+|---|---|---|
+| **01 Scan & Check Files** | Every zip in every folder (searched recursively) is opened and each CSV/Excel file is checked: header row found, columns mapped to the Master List, missing key columns, blank rows, date range, contact count. Files whose content is identical to another file are skipped. Corrupt zips and files without a header row are listed as errors and left out. Download the audit as Excel. | Read-only: nothing is written |
+| **02 Auto-Unzip & Clean** | Full run in memory: junk blanked, emails lowercased, countries named consistently, company names standardized (`PTE. LTD.` → `PTE LTD`), phones checked per country and written in dialer format, only the latest record kept per Contact ID (by call date), duplicates merged across files (email, LinkedIn, Contact ID, name + company, or phone when the names agree), contacts with no phone or no name/email dropped, DNCs screened (DNC list by email or by phone in any format, plus `DNC List?` = Yes and result code `Do Not Call` in the source), and Region filled from Country using the G9 masterlists. Shows the counts and a preview. | Dry run: nothing is written |
+| **03 Merge & Feed Part B** | Same run, written to a new folder `MatchLink_MasterList_<date_time>` in the output folder: `master_list.csv`, `dnc_contacts.csv`, `run_report.xlsx`, `manifest.json` (inputs, file checksums, options, counts) and optionally `master_list.xlsx`. Earlier runs are never overwritten. | Production: only after a finished dry run on the **same files and options**. If any file was added, removed or changed, or an option changed, run the dry run again. |
+
+**Raw File_2026 on Google Drive.** The 60 zips sit in three folders: `Incall - Jan to May 2026 Campaigns`, `SAP Raw` and `All Other Campaigns`. Download the folders (or sync them with Google Drive for desktop) and list the three folder paths, or upload the zips on the page.
+
+**Storage.** Set the output folder to the Synology share (e.g. `\\NAS\PartB\masterlist`) or to a Google Drive / GCS sync folder. Blank means `./output`.
+
+**Safety.** Folder paths on the server can only be used from the computer running MatchLink 2. Anyone else has to upload the files. Set `MATCHLINK_ALLOW_LOCAL_PATHS=1` to allow paths from other machines on a trusted network.
+
+**Dates.** Incall exports are read as month-first (`4/1/2026` = 1 April). Tick **Dates are day-first** if a file uses `31/12/2026`.
+
+**Performance.** A synthetic run of 60 zips in 3 folders with 500,000 rows: Scan & Check about 7 s, dry run about 80 s on a desktop (500,000 rows in, 288,510 Master List rows out). Production adds the time to write the CSV files. The Excel copy is off by default because writing 500k rows to Excel is slow; CSV opens in Excel.
+
+---
+
 ## Run it
 
 **Windows:** double-click `run.bat`. It installs missing packages and opens http://localhost:8002.
@@ -172,17 +212,25 @@ uvicorn main:app --port 8002
 
 Try it with `samples/demo_lot_matchlink2.xlsx`. It is the G9 sample demo lot plus Employees, Annual Revenue and Industry columns and two extra test rows: a re-spelled company and a typo'd company. Its companies are fictional, so online research finds nothing for them; try research on a few real company names.
 
-The UI has three modes:
-- **All-in-One Formatter** (default)
+The UI has four modes:
+- **All-in-One Formatter** (default), with the AI Checklists options
 - **Classic Templater**: the original Match-Link output, unchanged
 - **EOC Break**: the End of Campaign report (see above)
+- **Auto-Unzip**: raw zips → one clean Master List (see above)
 
 ### API
 
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/analyze` | Headers, row count, auto-detected columns |
-| `POST /api/format` | The all-in-one formatter. Form fields: `company_col` (required), `country_col`, `employee_col`, `turnover_col`, `industry_col`, `company_id_col`, `research` (true/false), `research_providers` (`wikidata`, `claude` or `wikidata,claude`), `research_limit`, `use_database`, `save_to_database`, `export_format` (`excel`/`csv`), `deduplicate`, `clean_contacts`, `flag_contact_dupes`, `flag_dnc`, `fuzzy_threshold` (0–100, 0 = off), `auto_merge_fuzzy`, `id_prefix`, `revenue_unit` (`units`/`thousands`/`millions`), `uppercase_names`, `mask_log`, optional `registry_file` |
+| `POST /api/format` | The all-in-one formatter. Form fields: `company_col` (required), `country_col`, `employee_col`, `turnover_col`, `industry_col`, `company_id_col`, `research` (true/false), `research_providers` (`wikidata`, `claude` or `wikidata,claude`), `research_limit`, `use_database`, `save_to_database`, `export_format` (`excel`/`csv`), `deduplicate`, `clean_contacts`, `flag_contact_dupes`, `flag_dnc`, `fuzzy_threshold` (0–100, 0 = off), `auto_merge_fuzzy`, `id_prefix`, `revenue_unit` (`units`/`thousands`/`millions`), `uppercase_names`, `mask_log`, `verify_contacts`, `verify_mx`, `screen_titles`, optional `registry_file` |
+| `GET /api/gems` | Gem Prompts: id, title, text of each prompt |
+| `GET /api/gems/{id}.md`, `GET /api/gems/all.md` | Download one prompt (optional `items`, one per line, fills the company list) or all of them as Markdown |
+| `GET /api/title-lists`, `POST /api/title-lists` | Job Title Screener lists. Form fields `approved`, `excluded`, `target_keywords`, one entry per line |
+| `POST /api/raw/upload` | Auto-Unzip: save uploaded zips/CSVs to a new server folder; returns its `path` |
+| `POST /api/raw/jobs` | Auto-Unzip: start a job. Form fields: `step` (`scan`/`dry_run`/`production`), `raw`, `master`, `dnc` (paths, one per line), `output_dir`, `dry_run_job` (required for production), `dayfirst`, `keep_latest`, `standardize_companies`, `validate_phones`, `drop_unusable`, `dnc_action` (`flag`/`remove`), `excel_copy` |
+| `GET /api/raw/jobs/{id}` | Job status, progress and result |
+| `GET /api/raw/jobs/{id}/file/{key}` | `report` (audit/run report), `master_list`, `dnc_contacts`, `master_list_xlsx`, `manifest` |
 | `GET /api/download/{id}` | Download a result (single use, 30-minute TTL) |
 | `POST /api/parse-headers`, `POST /api/template` | Original Match-Link endpoints, unchanged |
 | `GET /api/database`, `POST /api/database` | Database connection status; connect (form `url`, `token`) or disconnect (empty `url`) |
@@ -213,7 +261,7 @@ result.data, result.edit_log, result.registry, result.summary
 
 ```bash
 pip install -r requirements-dev.txt
-pytest --cov=. --cov-report=term-missing   # 214 tests: 30 original + 184 new (no network needed)
+pytest --cov=. --cov-report=term-missing   # 238 tests: 30 original + 208 new (no network needed)
 ruff check . && ruff format --check .
 ```
 
@@ -229,6 +277,9 @@ ruff check . && ruff format --check .
 - **Revenue under $250M.** The locked revenue brackets start at $250M, so smaller companies are flagged and get no bracket. Decide whether Part B needs a lower bracket.
 - **Non-USD turnover.** It is flagged, not converted. If the team wants automatic conversion, an approved rate source and date are needed.
 - **Industry list.** The docs don't fix a list, so MatchLink 2 uses ZoomInfo's 23 top-level industries. Confirm this, or supply the team's list and it can be swapped in [`matchlink/industry.py`](matchlink/industry.py).
+- **Austria and Luxembourg regions.** The G9 masterlists file Austria under both BAN and DACH, and Luxembourg under more than one region. Auto-Unzip keeps whatever the row already says; for blank rows it uses the label seen most often. Confirm the right region for each.
+- **Approved job titles.** The Job Title Screener starts with no approved titles and the lot-cleaner exclusions minus `assistant` (intern, student, retired), following the Gem's Deputy/Assistant rule. Paste the team's exact-title list from the Gem's Google Doc under **Title lists**.
+- **Direct upload to GCS.** Auto-Unzip writes to a folder. Writing straight to a GCS bucket would need a bucket name and a service account; until then, point it at a synced folder.
 - **Paid research.** Claude web search costs money per company looked up (search fees plus tokens). Agree a budget before turning it on for large lots.
 
 ---
@@ -246,16 +297,23 @@ matchlink-2/
 │   ├── research.py         # online lookup for blanks (Wikidata, Claude web search)
 │   ├── sheetdb.py          # Google Sheets company database (read, merge, save)
 │   ├── eoc.py              # EOC Break: list parsing, cleaning, classification, report workbook
+│   ├── rawfeed.py          # Auto-Unzip: scan, clean, keep latest, merge, DNC screen, outputs
+│   ├── checklists.py       # Contact Verification + Job Title Screener
+│   ├── gems.py             # Gem Prompts (copy / .md download)
+│   ├── data/               # countries, G9 country → region table, result-code priorities, gems/*.md prompts
 │   ├── hygiene.py          # junk, phone, email, LinkedIn, DNC, column detection
 │   └── pipeline.py         # the all-in-one formatter
 ├── apps_script/MatchLinkDB.gs  # paste into the database sheet's Apps Script
-├── static/                 # web UI (index.html, app.js, eoc.js, style.css)
+├── static/                 # web UI (index.html, app.js, eoc.js, rawfeed.js, style.css)
 ├── tests/
 │   ├── test_templater.py   # original Match-Link suite (unchanged)
 │   ├── test_matchlink2.py  # MatchLink 2 suite
 │   ├── test_research.py    # industry + research suite (stubbed, offline)
 │   ├── test_database.py    # company database suite (stubbed, offline)
-│   └── test_eoc.py         # EOC Break suite
+│   ├── test_eoc.py         # EOC Break suite
+│   ├── test_rawfeed.py     # Auto-Unzip suite (synthetic zips, gates, API)
+│   ├── test_checklists.py  # AI Checklists suite
+│   └── test_gems.py        # Gem Prompts suite
 ├── samples/                # demo_lot_matchlink2.xlsx, List FRVNT Wave 1 (demo).xlsx
 └── run.bat / run.sh / Dockerfile / docker-compose.yml
 ```
