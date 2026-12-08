@@ -154,6 +154,8 @@ EOC Break is a port of [EOC-Break-FRVNT](https://github.com/jgmchavez-22/EOC-Bre
    - **DO NOT CALL** (red), **UNREACHABLE** (purple), **INVALID** (amber). Each has a title row, headers, filters and frozen panes. A tab is skipped when it has no records.
    - Optional: **CLEANSED** (blue), **ALL RECORDS** (grey, adds an `EOC Category` column) and **CLEANED SOURCE** (green, dirty mode only).
 
+Easter egg: when you open the EOC Break tab, and again when the report downloads, it's smoke-break time. A lit cigarette slides into the corner and smoke curls up the screen for a few seconds.
+
 Try it with `samples/List FRVNT Wave 1 (demo).xlsx`. It is a messy, fictional 49-row list with a banner, a duplicate, odd spacing and mixed casing.
 
 ---
@@ -172,7 +174,9 @@ The five checklists the team runs today, and where each one lives in MatchLink 2
 
 ### Gem Prompts (copy & paste)
 
-The **Gem Prompts** tab holds the team prompts from *GAB's GEM MASTERLIST*: **Job Screener**, **Annual Revenue Estimator** and **Employee Size Estimator**. Each one has a **Copy** button and a **.md** download, and **Download all (.md)** saves them in one file. For the Revenue Estimator you can paste your companies/domains first; they go where the prompt says `[Insert Your List of Companies/Domains Here]`. The prompts live in [`matchlink/data/gems/`](matchlink/data/gems/); edit a file there to update a prompt. The revenue brackets and employee ranges in the prompts match `Turnover (Std)` and `Employee Size (Std)` exactly (a test checks this).
+The **Gem Prompts** tab holds the team prompts from *GAB's GEM MASTERLIST* (**Job Screener**, **Annual Revenue Estimator**, **Employee Size Estimator**) and **Domain Expansion - Unlimited Domain**, which finds the company domain from a company name or an email, one per line. It also has **Network Enhancer**, a Claude Code command for slow or dropping connections: it measures layer by layer (Wi-Fi/NIC, gateway, ISP, MTU, DNS, TCP) and stops for your approval before changing any setting. Save `network_enhancer.md` in `.claude/commands/` and run it as `/network_enhancer`. **G9 Transcription Pro** turns a meeting transcript, audio or video into a clean-read transcript, then adds a G9 Outsourcing summary, an action-item table and recommendations; its card has a **Transcrisper** button (opens https://transcrisper.com/): run the recording through Transcrisper first, then attach both the transcript and the video recording alongside the prompt. **Proposal Section Diagnostic & Rewrite** takes a screenshot of a proposal slide or page and returns what hurts its clarity, a decision-ready rewrite, a 10-second version, layout fixes and gaps to fill, without inventing numbers. Each one has a **Copy** button and a **.md** download, and **Download all (.md)** saves them in one file. For the Revenue Estimator you can paste your companies/domains first; they go where the prompt says `[Insert Your List of Companies/Domains Here]`. The prompts live in [`matchlink/data/gems/`](matchlink/data/gems/); edit a file there to update a prompt. The revenue brackets and employee ranges in the prompts match `Turnover (Std)` and `Employee Size (Std)` exactly (a test checks this).
+
+Easter egg: copy or download the Domain Expansion prompt, or click its title, and a domain opens with the clip in `static/sfx/domain_expansion.mp3`. The domain closes when the clip ends, or on click or Esc. Without that file it falls back to a sound made in the browser.
 
 ---
 
@@ -185,6 +189,8 @@ Point it at the raw-file folders (or upload the zips). Zips are read in memory: 
 | **01 Scan & Check Files** | Every zip in every folder (searched recursively) is opened and each CSV/Excel file is checked: header row found, columns mapped to the Master List, missing key columns, blank rows, date range, contact count. Files whose content is identical to another file are skipped. Corrupt zips and files without a header row are listed as errors and left out. Download the audit as Excel. | Read-only: nothing is written |
 | **02 Auto-Unzip & Clean** | Full run in memory: junk blanked, emails lowercased, countries named consistently, company names standardized (`PTE. LTD.` → `PTE LTD`), phones checked per country and written in dialer format, only the latest record kept per Contact ID (by call date), duplicates merged across files (email, LinkedIn, Contact ID, name + company, or phone when the names agree), contacts with no phone or no name/email dropped, DNCs screened (DNC list by email or by phone in any format, plus `DNC List?` = Yes and result code `Do Not Call` in the source), and Region filled from Country using the G9 masterlists. Shows the counts and a preview. | Dry run: nothing is written |
 | **03 Merge & Feed Part B** | Same run, written to a new folder `MatchLink_MasterList_<date_time>` in the output folder: `master_list.csv`, `dnc_contacts.csv`, `run_report.xlsx`, `manifest.json` (inputs, file checksums, options, counts) and optionally `master_list.xlsx`. Earlier runs are never overwritten. | Production: only after a finished dry run on the **same files and options**. If any file was added, removed or changed, or an option changed, run the dry run again. |
+
+Easter egg: opening the Auto-Unzip tab, and every run (scan, dry run, production), starts with a zip sound and a zipper pulled open across the screen (`static/sfx/zipper.mp3`).
 
 **Raw File_2026 on Google Drive.** The 60 zips sit in three folders: `Incall - Jan to May 2026 Campaigns`, `SAP Raw` and `All Other Campaigns`. Download the folders (or sync them with Google Drive for desktop) and list the three folder paths, or upload the zips on the page.
 
@@ -304,7 +310,7 @@ matchlink-2/
 │   ├── hygiene.py          # junk, phone, email, LinkedIn, DNC, column detection
 │   └── pipeline.py         # the all-in-one formatter
 ├── apps_script/MatchLinkDB.gs  # paste into the database sheet's Apps Script
-├── static/                 # web UI (index.html, app.js, eoc.js, rawfeed.js, style.css)
+├── static/                 # web UI (index.html, app.js, eoc.js, rawfeed.js, domain_expansion.js, style.css)
 ├── tests/
 │   ├── test_templater.py   # original Match-Link suite (unchanged)
 │   ├── test_matchlink2.py  # MatchLink 2 suite
@@ -322,4 +328,4 @@ matchlink-2/
 
 ## Author & Attribution
 
-Developed by **Jan Gabriel Chavez** ([@jgmchavez-22](https://github.com/jgmchavez-22)), Database Management & Workflow Automation Specialist. MatchLink 2 extends the original Match-Link (MIT License) and includes EOC-Break-FRVNT (EOC Buff).
+Developed by **Jan Gabriel Chavez** ([@jgmchavez-22](https://github.com/jgmchavez-22)), Database Management & Workflow Automation Specialist. MatchLink 2 extends the original Match-Link (MIT License) and includes EOC-Break-FRVNT (EOC Buff). The page footer links to the GitHub profile.

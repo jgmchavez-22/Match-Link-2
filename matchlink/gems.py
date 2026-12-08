@@ -1,5 +1,7 @@
 """
-Copy-paste Gem prompts from "GAB's GEM MASTERLIST" (Google Doc).
+Copy-paste Gem prompts from "GAB's GEM MASTERLIST" (Google Doc), plus
+Domain Expansion - Unlimited Domain, Network Enhancer, G9 Transcription Pro
+and Proposal Section Diagnostic & Rewrite.
 
 Each prompt lives in matchlink/data/gems/<id>.md exactly as the team uses it,
 so it can be copied into Gemini / ChatGPT / Claude or downloaded as a .md file.
@@ -28,11 +30,47 @@ GEMS: dict[str, tuple[str, str]] = {
         "Employee Size Estimator",
         "Uses the same 8 ranges as Employee Size (Std).",
     ),
+    "domain_expansion": (
+        "Domain Expansion - Unlimited Domain",
+        "Company domain from a company name or an email, one per line, so the "
+        "answer pastes straight into the Domain column.",
+    ),
+    "network_enhancer": (
+        "Network Enhancer",
+        "Claude Code command for slow or dropping connections: measures layer by "
+        "layer and asks before changing anything. Save the .md in "
+        ".claude/commands/ to run it as /network_enhancer.",
+    ),
+    "g9_transcription_pro": (
+        "G9 Transcription Pro",
+        "Meeting transcript, audio or video in; clean-read transcript out, plus a "
+        "G9 Outsourcing summary, action items and recommendations. Paste or attach "
+        "the meeting after the prompt.",
+    ),
+    "proposal_rewrite": (
+        "Proposal Section Diagnostic & Rewrite",
+        "Attach a screenshot of a proposal slide or page: you get what hurts its "
+        "clarity, a decision-ready rewrite, a 10-second version, layout fixes and "
+        "gaps to fill. Never invents numbers.",
+    ),
+}
+# Optional extras shown on a card: a tool to open first, and the steps to follow
+# before running the Gem. Not part of the prompt text, so Copy and .md stay as-is.
+EXTRAS: dict[str, dict] = {
+    "g9_transcription_pro": {
+        "link": {"label": "Transcrisper", "url": "https://transcrisper.com/"},
+        "steps": [
+            "Run the meeting recording through Transcrisper (button above) to get "
+            "the transcript.",
+            "When you run the Gem, attach both the transcript and the video "
+            "recording alongside the prompt.",
+        ],
+    },
 }
 PLACEHOLDER = "[Insert Your List of Companies/Domains Here]"
 
 
-def list_gems() -> list[dict[str, str | bool]]:
+def list_gems() -> list[dict]:
     out = []
     for gid, (title, note) in GEMS.items():
         text = get_text(gid)
@@ -44,6 +82,8 @@ def list_gems() -> list[dict[str, str | bool]]:
                 "filename": f"{gid}.md",
                 "text": text,
                 "has_placeholder": PLACEHOLDER in text,
+                "link": EXTRAS.get(gid, {}).get("link"),
+                "steps": EXTRAS.get(gid, {}).get("steps", []),
             }
         )
     return out

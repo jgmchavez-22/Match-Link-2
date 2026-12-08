@@ -54,6 +54,7 @@
         n.addEventListener('change', invalidate));
 
     async function start(step) {
+        window.ML2Zipper?.({ scan: ui.scan, dry_run: ui.dry, production: ui.prod }[step]);
         const fd = new FormData();
         fd.append('step', step);
         fd.append('raw', ui.folders.value);

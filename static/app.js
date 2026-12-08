@@ -244,8 +244,9 @@ function handleTextAreaInput() {
 function setupListeners() {
     el.modeFormat.addEventListener('click', () => { state.mode = 'format'; applyMode(); });
     el.modeClassic.addEventListener('click', () => { state.mode = 'classic'; applyMode(); });
-    el.modeEoc.addEventListener('click', () => { state.mode = 'eoc'; applyMode(); });
-    el.modeRaw.addEventListener('click', () => { state.mode = 'raw'; applyMode(); });
+    // easter eggs fire the moment these tabs are pressed
+    el.modeEoc.addEventListener('click', () => { state.mode = 'eoc'; applyMode(); window.ML2SmokeBreak?.(); });
+    el.modeRaw.addEventListener('click', () => { state.mode = 'raw'; applyMode(); window.ML2Zipper?.(el.modeRaw); });
     el.modeGems.addEventListener('click', () => { state.mode = 'gems'; applyMode(); });
 
     el.toggleFile.addEventListener('click', () => {
@@ -576,8 +577,10 @@ el.btnDbConnect.addEventListener('click', async () => {
                     <div class="gem-actions">
                         <button type="button" class="btn btn-primary gem-copy"><i class="fa-solid fa-copy"></i> <span>Copy</span></button>
                         <button type="button" class="btn btn-secondary gem-dl"><i class="fa-solid fa-download"></i> <span>.md</span></button>
+                        ${g.link ? `<a class="btn btn-secondary gem-link" href="${esc(g.link.url)}" target="_blank" rel="noopener noreferrer" title="Opens ${esc(g.link.url)} in a new tab"><i class="fa-solid fa-arrow-up-right-from-square"></i> <span>${esc(g.link.label)}</span></a>` : ''}
                     </div>
                 </div>
+                ${g.steps.length ? `<div class="gem-steps"><strong><i class="fa-solid fa-circle-info"></i> Before you use this Gem</strong><ol>${g.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></div>` : ''}
                 ${g.has_placeholder ? `<label class="muted">Your companies / domains <span>(optional, one per line; goes where the prompt says “Insert Your List”)</span></label>
                 <textarea class="text-input gem-items" rows="3" placeholder="apex.com&#10;Zeta Corp"></textarea>` : ''}
                 <pre class="gem-text">${esc(g.text)}</pre>

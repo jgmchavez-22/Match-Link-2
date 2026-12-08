@@ -118,6 +118,17 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def revalidate_page_files(request: Request, call_next):
+    """The page and its scripts/styles are re-checked on every load (a quick
+    304 when unchanged), so an update shows up on a normal reload instead of
+    the browser running a stale cached copy."""
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 class BoundedResultStore:
     """Thread-safe bounded in-memory store with TTL to prevent memory exhaustion."""
 
@@ -361,6 +372,13 @@ async def api_gem_download(filename: str, items: str = "") -> Response:
         media_type="text/markdown; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )
+
+
+@app.get("/api/gems-sfx")
+async def api_gems_sfx() -> dict[str, Any]:
+    """Easter egg: your own Domain Expansion clip, if static/sfx has one."""
+    clip = STATIC_DIR / "sfx" / "domain_expansion.mp3"
+    return {"url": "/static/sfx/domain_expansion.mp3" if clip.is_file() else None}
 
 
 @app.get("/api/title-lists")

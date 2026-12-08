@@ -190,6 +190,7 @@
             a.download = d.filename;
             document.body.appendChild(a); a.click(); a.remove();
             ui.done.textContent = `Downloaded "${d.filename}" — ${d.stats.excluded.toLocaleString()} excluded of ${d.stats.total.toLocaleString()}.`;
+            window.ML2SmokeBreak?.(); // easter egg: smoke break
         } catch (e) {
             ui.done.textContent = `Error: ${e.message}`;
         } finally {
