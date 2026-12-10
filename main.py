@@ -14,6 +14,7 @@ Keeps every original Match-Link endpoint (/api/parse-headers, /api/template,
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import io
 import json
 import math
@@ -1039,7 +1040,11 @@ async def api_raw_start(request: Request) -> dict[str, Any]:
             raise HTTPException(
                 409, "The files changed since the dry run. Run it again."
             )
-        if dry["args"]["options"] != opts:
+        # The Excel copy only changes what production writes, not the result
+        dry_opts = dataclasses.replace(
+            dry["args"]["options"], excel_copy=opts.excel_copy
+        )
+        if dry_opts != opts:
             raise HTTPException(409, "Options changed since the dry run. Run it again.")
     job_id = uuid.uuid4().hex
     RAW_JOBS[job_id] = {

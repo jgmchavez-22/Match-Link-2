@@ -350,6 +350,7 @@
                             <p>Unzip CSVs, standardize regions/fields, keep latest records, merge and screen DNCs in memory.</p>
                             <p class="gate-label">Gate: Dry-run test (no live risk)</p>
                             <button class="btn btn-primary" id="raw-dry" disabled><span>Run dry run</span><i class="fa-solid fa-flask"></i></button>
+                            <p class="gate-hint" id="raw-dry-hint" aria-live="polite">Run 01 Scan &amp; Check first.</p>
                         </div>
                         <div class="gate-card gate-3">
                             <div class="gate-num">03</div><h3>Merge &amp; Feed Part B</h3>
@@ -359,6 +360,7 @@
                             <label class="checkbox-label"><input type="checkbox" id="raw-xlsx"><span>Also write an Excel copy <span class="muted">(slow above ~100k rows)</span></span></label>
                             <p class="gate-label">Gate: Production rollout</p>
                             <button class="btn btn-success" id="raw-prod" disabled><span>Run production</span><i class="fa-solid fa-rocket"></i></button>
+                            <p class="gate-hint" id="raw-prod-hint" aria-live="polite">Run 02 Dry run first. Production unlocks after it finishes.</p>
                         </div>
                     </div>
 

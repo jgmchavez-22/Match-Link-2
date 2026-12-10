@@ -235,14 +235,21 @@ def test_api_gated_flow(raw, monkeypatch):
     )
     assert r.status_code == 409 and "Options changed" in r.json()["detail"]
 
+    # Ticking "Also write an Excel copy" after the dry run does not reset the gate
     prod = _wait(
         c,
         c.post(
             "/api/raw/jobs",
-            data={**form, "step": "production", "dry_run_job": dry["id"]},
+            data={
+                **form,
+                "step": "production",
+                "dry_run_job": dry["id"],
+                "excel_copy": "true",
+            },
         ).json()["job_id"],
     )
     assert prod["status"] == "done"
+    assert prod["result"]["outputs"].get("master_list_xlsx")
     folder = Path(prod["result"]["outputs"]["folder"])
     assert folder.parent == raw["root"] / "default_out"
     r = c.get(f"/api/raw/jobs/{prod['id']}/file/master_list")

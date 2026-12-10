@@ -614,7 +614,7 @@ select option {
     box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
 }
 
-.btn-success:hover {
+.btn-success:hover:not(:disabled) {
     transform: translateY(-2px);
     box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45);
     filter: brightness(1.1);
@@ -1016,3 +1016,8 @@ textarea.text-input { resize: vertical; font-family: inherit; }
 .preview-table td.fv-rc-new { color: var(--color-success); }
 .preview-table td.fv-rc-dnc { color: var(--color-error); }
 .preview-table td.fv-rc-out { color: var(--g9-yellow); }
+
+/* Disabled steps must look disabled (the green button used to look clickable) */
+.btn-success:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; filter: grayscale(0.6); }
+.btn-success.armed { background: linear-gradient(135deg, var(--g9-orange), var(--g9-red)); }
+.gate-hint { margin: 0.5rem 0 0; font-size: 0.82rem; color: var(--text-secondary); min-height: 1.1em; }

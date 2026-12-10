@@ -12,6 +12,7 @@
         progressBox: $('raw-progress-box'), progress: $('raw-progress'), message: $('raw-message'),
         results: $('raw-results'), title: $('raw-results-title'), metrics: $('raw-metrics'),
         downloads: $('raw-downloads'), table: $('raw-table'),
+        dryHint: $('raw-dry-hint'), prodHint: $('raw-prod-hint'),
     };
     const st = { scanJob: '', dryJob: '', inputsKey: '' };
 
@@ -42,13 +43,27 @@
         dnc_action: $('raw-dnc-remove').checked ? 'remove' : 'flag',
         excel_copy: $('raw-xlsx').checked,
     });
-    const inputsKey = () => JSON.stringify([ui.folders.value, ui.master.value, ui.dnc.value, opts()]);
+    // The Excel copy only changes what production writes, so it never resets the dry run
+    const inputsKey = () => {
+        const { excel_copy: _xlsx, ...o } = opts();
+        return JSON.stringify([ui.folders.value, ui.master.value, ui.dnc.value, o]);
+    };
+    // Enable each step only when the one before it is done, and say why when it isn't
+    function refreshGates(busy = false) {
+        const dryOk = !!st.dryJob && inputsKey() === st.inputsKey;
+        ui.scan.disabled = busy;
+        ui.dry.disabled = busy || !st.scanJob;
+        ui.prod.disabled = busy || !dryOk;
+        if (!dryOk) disarm();
+        ui.dryHint.textContent = busy || st.scanJob ? '' : 'Run 01 Scan & Check first.';
+        ui.prodHint.textContent = busy ? ''
+            : dryOk ? 'Ready: uses the dry run above.'
+            : st.dryJob ? 'Files or options changed since the dry run: run 02 again.'
+            : 'Run 02 Dry run first. Production unlocks after it finishes.';
+    }
     function invalidate() {
-        if (inputsKey() !== st.inputsKey) {
-            ui.dry.disabled = !st.scanJob;
-            ui.prod.disabled = true;
-            st.dryJob = '';
-        }
+        if (inputsKey() !== st.inputsKey) st.dryJob = '';
+        refreshGates();
     }
     document.querySelectorAll('#raw-panel textarea, #raw-panel input[type=checkbox]').forEach((n) =>
         n.addEventListener('change', invalidate));
@@ -65,7 +80,7 @@
             fd.append('output_dir', ui.output.value);
             fd.append('dry_run_job', st.dryJob);
         }
-        [ui.scan, ui.dry, ui.prod].forEach((b) => { b.disabled = true; });
+        refreshGates(true);
         ui.progressBox.classList.remove('hidden');
         ui.progress.style.width = '0%';
         ui.message.textContent = 'Starting...';
@@ -80,9 +95,7 @@
         } catch (e) {
             ui.message.textContent = `Error: ${e.message}`;
         } finally {
-            ui.scan.disabled = false;
-            ui.dry.disabled = !st.scanJob;
-            ui.prod.disabled = !st.dryJob || inputsKey() !== st.inputsKey;
+            refreshGates();
         }
     }
 
@@ -154,8 +167,26 @@
 
     ui.scan.addEventListener('click', () => start('scan'));
     ui.dry.addEventListener('click', () => start('dry_run'));
+    // Two clicks instead of window.confirm(), which some embedded browsers block silently
+    const prodLabel = ui.prod.querySelector('span');
+    let armTimer = 0;
+    function disarm() {
+        clearTimeout(armTimer);
+        armTimer = 0;
+        ui.prod.classList.remove('armed');
+        prodLabel.textContent = 'Run production';
+    }
     ui.prod.addEventListener('click', () => {
-        const where = ui.output.value.trim() || './output';
-        if (confirm(`Production run: write a new Master List folder into\n${where}\n\nEarlier runs are never overwritten. Continue?`)) start('production');
+        if (!armTimer) {
+            const where = ui.output.value.trim() || './output';
+            ui.prod.classList.add('armed');
+            prodLabel.textContent = `Click again to write to ${where}`;
+            ui.prodHint.textContent = 'A new folder is created; earlier runs are never overwritten.';
+            armTimer = setTimeout(() => { disarm(); refreshGates(); }, 6000);
+            return;
+        }
+        disarm();
+        start('production');
     });
+    refreshGates();
 })();
